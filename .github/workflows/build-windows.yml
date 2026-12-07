@@ -1,0 +1,41 @@
+name: Build Windows Installer
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        working-directory: pdf_annotator
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+
+      - name: Build LitePDF.exe
+        working-directory: pdf_annotator
+        run: pyinstaller --clean --noconfirm build_win.spec
+
+      - name: Build Windows Setup Installer (Inno Setup)
+        working-directory: pdf_annotator
+        run: iscc installer/LitePDF_Setup.iss
+
+      - name: Upload LitePDF Installer & EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: LitePDF-Windows-Installer
+          path: |
+            pdf_annotator/installer_output/LitePDF_Setup_1.0.0.exe
+            pdf_annotator/dist/LitePDF.exe
+          if-no-files-found: error

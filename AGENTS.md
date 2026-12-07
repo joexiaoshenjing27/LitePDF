@@ -1,0 +1,52 @@
+# LitePDF — Project Handoff & Engineering Rules (for Antigravity)
+
+This repository contains **LitePDF**, a lightweight, high-performance local Windows PDF reader and annotator built with **Python 3.10+**, **PySide6 (Qt6)**, and **PyMuPDF (`pymupdf`)**.
+
+## 1. Non-Negotiable Engineering Constraints
+Always preserve these core architectural invariants when modifying or extending the codebase:
+
+1. **Locked Tech Stack**: Python 3.10+, PySide6 (Qt6), PyMuPDF (`import pymupdf as fitz`). Do NOT introduce Tkinter, Electron, or browser-based PDF engines.
+2. **Zero Windows File Locks**: Opening a PDF must read all bytes into memory first (`Path.read_bytes()` → `fitz.open(stream=data, filetype="pdf")`) and never keep an OS file handle open on the source `.pdf`. Otherwise Windows auto-save will fail with `PermissionError`.
+3. **Single Source of Truth Coordinates**: All annotation geometry (`FreeTextAnnotation`, `InkAnnotation`, `HighlightAnnotation`) MUST be stored strictly in **72 DPI PDF logical page points**. Convert dynamically to/from Qt viewport pixels using `zoom` and `devicePixelRatio` only at paint/input time.
+4. **Virtualized Rendering + LRU Cache**: Continuous vertical scroll renders only visible pages ±1 prefetch buffer into an `OrderedDict` LRU cache (default 12 pages / 150 MB cap), with 80ms zoom debounce and base page rendering set to `annots=False` (preventing ghosting over live Qt vector annotations).
+5. **Native PDF `/Annots` + Atomic Auto-Save**: Annotations serialize bidirectionally to standard PDF `/Annots` (`FreeText` with `china-s` CJK support, `Ink`, `Highlight`) so they render in Edge, Chrome, and Adobe Acrobat. Modifications trigger a **1.5s debounce** that writes & verifies `.<filename>.tmp` before swapping via `os.replace()`. Window close and file switch force-flush pending edits.
+
+## 2. Module Map (`pdf_annotator/`)
+
+| File | Responsibility |
+| :--- | :--- |
+| `main.py` | Entry point, `MainWindow`, `SettingsDialog` (live EN/ZH switcher), global shortcuts, Windows `AppUserModelID`, close-flush. |
+| `pdf_engine.py` | In-memory PDF loading, HiDPI LRU bitmap cache (`annots=False`), cached `words` and `rawdict` character boxes (`get_page_chars`). |
+| `annotations.py` | 72 DPI annotation dataclasses, `AnnotationStore`, `ToolSettings` (independent color/width per tool), quadratic Bezier smoothing, character-accurate text selection & smart highlight (with scanned-page horizontal fallback), object hit-testing. |
+| `commands.py` | Global `UndoManager` (`Ctrl+Z` / `Ctrl+Y`) including atomic `BatchRemoveAnnotationsCommand` for eraser swipes. |
+| `persistence.py` | `PdfAnnotationSerializer` (native `/Annots` + `lpdf:` metadata in `/Subject`) and `AutoSaveManager` (1.5s debounce, `save_now`, `save_as`). |
+| `canvas_view.py` | `PdfCanvasView(QAbstractScrollArea)` & `InlineTextEditor(QTextEdit)` (IME-friendly). Handles continuous scroll, cursor-centered `Ctrl+Wheel` zoom, `Space+Drag` / Middle-drag pan, default-mode char text selection & `Ctrl+C`/right-click Copy, draggable/resizable textboxes, live style updates, ink drawing, highlight, and vector eraser. |
+| `toolbar.py` | Minimalist single-row toolbar (`Open`, `Save As`, Undo/Redo, `Select`, `Text`, unified `Draw ▾` menu containing `Pen / Marker / Highlight / Eraser`, `Style ▾`, zoom controls, page jump, save status badge, `Settings` gear) with live `retranslate_ui()`. |
+| `icons.py` | 2x HiDPI programmatic vector line-art icons (no external icon font dependency). |
+| `i18n.py` | Bilingual (`en` / `zh`) dictionary and `QSettings("LitePDF", "LitePDF")` persistence. |
+| `assets/` | Multi-resolution `app_icon.ico` (16–256px) and `app_icon.png` (512px). |
+| `build_win.spec` | PyInstaller windowed `.exe` spec bundling `assets/`. |
+| `installer/LitePDF_Setup.iss` | Inno Setup 6 script: Start Menu shortcut, Uninstaller, `.pdf` Open With / Default App registry keys. |
+| `build_installer.bat` / `build_exe.bat` | Pure ASCII + CRLF Windows one-click build scripts (flat `goto` flow; never put `%ProgramFiles(x86)%` inside parenthesized `if (...)` blocks). |
+
+## 3. Implemented Features & Known Gotchas
+- **Text Box**: Default font size `10pt` (adjustable `8pt–28pt`), color & font size editable both during typing and after committing (select box → `Style ▾`), draggable in both `Select` and `Text` modes, `Backspace` / `Delete` deletes selected box when not typing (toolbar buttons use `NoFocus` so they never steal keyboard focus).
+- **Smart Highlight**: Uses `rawdict` per-character coordinates (`compute_char_smart_highlight`) matching default text selection 1:1; falls back to horizontal strip on scanned/image pages.
+- **Smart `Ctrl+S`**: Immediately saves when dirty; opens `Save As` when already saved. `Ctrl+Shift+S` always opens `Save As`.
+- **Packaging Gotcha**: Always keep `.bat` and `.iss` files pure ASCII with Windows CRLF (`\r\n`), and avoid parenthesized `if (...)` blocks in `.bat` files because `C:\Program Files (x86)` breaks `cmd.exe` block parsing.
+
+## 4. Local Development & Build Commands (Windows)
+
+```powershell
+# Run from source
+cd pdf_annotator
+pip install -r requirements.txt
+python main.py sample_bilingual.pdf
+
+# Build standalone EXE + Windows Setup Installer (outputs installer_output\LitePDF_Setup_1.0.0.exe)
+.\build_installer.bat
+
+# Quick headless smoke check (optional)
+$env:QT_QPA_PLATFORM="offscreen"
+python -c "import main; print('Import OK')"
+```
