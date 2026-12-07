@@ -7,8 +7,11 @@ from typing import Callable, Optional
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
 
+from theme import get_palette
 
-STROKE_COLOR = QColor("#1F2937")
+
+def _stroke_color() -> QColor:
+    return QColor(get_palette().icon_stroke)
 
 
 def _make_icon(draw_fn: Callable[[QPainter], None], size: int = 20) -> QIcon:
@@ -30,9 +33,9 @@ def _make_icon(draw_fn: Callable[[QPainter], None], size: int = 20) -> QIcon:
     return QIcon(pm)
 
 
-def _pen(color: QColor = STROKE_COLOR, width: float = 1.75) -> QPen:
+def _pen(color: Optional[QColor] = None, width: float = 1.75) -> QPen:
     return QPen(
-        color,
+        color if color is not None else _stroke_color(),
         width,
         Qt.PenStyle.SolidLine,
         Qt.PenCapStyle.RoundCap,
@@ -141,7 +144,7 @@ def icon_text(accent_color: Optional[str] = None) -> QIcon:
         font.setBold(True)
         p.setFont(font)
         p.drawText(QRectF(2, 2, 20, 17), Qt.AlignmentFlag.AlignCenter, "A")
-        _draw_accent_bar(p, accent_color or "#1F2937")
+        _draw_accent_bar(p, accent_color or get_palette().icon_stroke)
 
     return _make_icon(draw)
 
@@ -288,7 +291,7 @@ def icon_fit_page() -> QIcon:
 
 def icon_color_dot(hex_color: str) -> QIcon:
     def draw(p: QPainter) -> None:
-        p.setPen(_pen(QColor("#CBD5E1"), 1.5))
+        p.setPen(_pen(QColor(get_palette().swatch_border), 1.5))
         p.setBrush(QColor(hex_color))
         p.drawEllipse(QRectF(5.0, 5.0, 14.0, 14.0))
 

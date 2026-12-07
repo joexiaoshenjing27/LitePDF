@@ -46,6 +46,7 @@ from commands import (
 )
 from i18n import tr
 from pdf_engine import PdfDocumentEngine
+from theme import get_palette
 
 
 @dataclass
@@ -712,14 +713,15 @@ class PdfCanvasView(QAbstractScrollArea):
         self.viewport().update()
 
     def paintEvent(self, event: QPaintEvent) -> None:
+        pal = get_palette()
         painter = QPainter(self.viewport())
         painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
 
-        painter.fillRect(self.viewport().rect(), QColor("#E5E7EB"))
+        painter.fillRect(self.viewport().rect(), QColor(pal.canvas_bg))
 
         if not self._engine.is_open or not self._layouts:
-            painter.setPen(QColor("#6B7280"))
+            painter.setPen(QColor(pal.empty_hint))
             painter.drawText(
                 self.viewport().rect(),
                 Qt.AlignmentFlag.AlignCenter,
@@ -740,10 +742,12 @@ class PdfCanvasView(QAbstractScrollArea):
             page_rect = QRectF(layout.x - sx, layout.y - sy, layout.width, layout.height)
 
             painter.fillRect(
-                page_rect.translated(0, 3).adjusted(-1, -1, 2, 2), QColor(15, 23, 42, 18)
+                page_rect.translated(0, 3).adjusted(-1, -1, 2, 2),
+                QColor(*pal.page_shadow_outer),
             )
             painter.fillRect(
-                page_rect.translated(0, 1).adjusted(0, 0, 1, 1), QColor(15, 23, 42, 26)
+                page_rect.translated(0, 1).adjusted(0, 0, 1, 1),
+                QColor(*pal.page_shadow_inner),
             )
             painter.fillRect(page_rect, QColor("#FFFFFF"))
 
@@ -760,7 +764,7 @@ class PdfCanvasView(QAbstractScrollArea):
             self._paint_page_annotations(painter, idx)
             painter.restore()
 
-            painter.setPen(QPen(QColor("#CBD5E1"), 1.0))
+            painter.setPen(QPen(QColor(pal.page_border), 1.0))
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.drawRect(page_rect)
 

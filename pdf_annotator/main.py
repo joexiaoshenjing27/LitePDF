@@ -8,12 +8,13 @@ from pathlib import Path
 from typing import Optional
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QCloseEvent, QIcon, QKeySequence, QShortcut
+from PySide6.QtGui import QCloseEvent, QIcon, QKeySequence, QShortcut, QShowEvent
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
     QDialog,
     QFileDialog,
+    QGridLayout,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -28,9 +29,18 @@ from PySide6.QtWidgets import (
 from annotations import AnnotationStore, ToolSettings, ToolType
 from canvas_view import PdfCanvasView
 from commands import UndoManager
-from i18n import LANG_EN, LANG_ZH, get_language, set_language, tr
+from i18n import SUPPORTED_LANGUAGES, get_language, set_language, tr
 from pdf_engine import PdfDocumentEngine
 from persistence import AutoSaveManager, PdfAnnotationSerializer
+from theme import (
+    THEME_DARK,
+    THEME_LIGHT,
+    apply_window_titlebar_theme,
+    build_app_stylesheet,
+    get_theme,
+    is_dark_theme,
+    set_theme,
+)
 from toolbar import TopToolBar
 
 
@@ -50,102 +60,51 @@ def _load_app_icon() -> QIcon:
     return QIcon()
 
 
-APP_STYLESHEET = """
-QMainWindow {
-    background-color: #E5E7EB;
-}
-#TopToolBar {
-    background-color: #FFFFFF;
-    border-bottom: 1px solid #D1D5DB;
-}
-#StylePopover {
-    background-color: #FFFFFF;
-    border: 1px solid #CBD5E1;
-    border-radius: 8px;
-}
-#ToolbarDivider {
-    color: #E5E7EB;
-}
-QPushButton, QToolButton {
-    background-color: #FFFFFF;
-    border: 1px solid #E5E7EB;
-    border-radius: 7px;
-    padding: 4px 8px;
-    color: #1F2937;
-    font-size: 13px;
-}
-QPushButton:hover, QToolButton:hover {
-    background-color: #F3F4F6;
-    border-color: #D1D5DB;
-}
-QToolButton:checked {
-    background-color: #EFF6FF;
-    color: #1D4ED8;
-    border: 1.5px solid #3B82F6;
-}
-QToolButton:disabled {
-    color: #9CA3AF;
-}
-QLineEdit, QComboBox {
-    background-color: #F9FAFB;
-    border: 1px solid #D1D5DB;
-    border-radius: 5px;
-    padding: 3px 6px;
-    color: #111827;
-    font-size: 13px;
-}
-#MutedLabel {
-    color: #6B7280;
-    font-size: 13px;
-}
-#SaveBadge {
-    padding: 3px 10px;
-    border-radius: 10px;
-    font-size: 12px;
-    color: #4B5563;
-    background-color: #F3F4F6;
-}
-#SaveBadge[state="saved"] {
-    color: #047857;
-    background-color: #D1FAE5;
-}
-#SaveBadge[state="saving"] {
-    color: #B45309;
-    background-color: #FEF3C7;
-}
-#SaveBadge[state="error"] {
-    color: #B91C1C;
-    background-color: #FEE2E2;
-}
-"""
-
-
 class SettingsDialog(QDialog):
-    """Minimalist Settings dialog supporting live English / Chinese UI switching."""
+    """Minimalist Settings dialog supporting live multi-language and Light/Dark theme switching."""
 
-    def __init__(self, on_language_changed, parent: QWidget | None = None) -> None:
+    def __init__(
+        self, on_language_changed, on_theme_changed, parent: QWidget | None = None
+    ) -> None:
         super().__init__(parent)
         self._on_language_changed = on_language_changed
-        self.setFixedWidth(340)
+        self._on_theme_changed = on_theme_changed
+        self.setFixedWidth(380)
 
         root = QVBoxLayout(self)
         root.setContentsMargins(18, 16, 18, 16)
         root.setSpacing(14)
 
-        row = QHBoxLayout()
-        row.setSpacing(12)
+        form = QGridLayout()
+        form.setHorizontalSpacing(12)
+        form.setVerticalSpacing(12)
+        form.setColumnStretch(1, 1)
+
         self.lang_label = QLabel()
         self.lang_combo = QComboBox()
-        self.lang_combo.addItem("English", LANG_EN)
-        self.lang_combo.addItem("简体中文", LANG_ZH)
-        cur = get_language()
-        idx = self.lang_combo.findData(cur)
-        if idx >= 0:
-            self.lang_combo.setCurrentIndex(idx)
-        self.lang_combo.currentIndexChanged.connect(self._on_combo_changed)
-        row.addWidget(self.lang_label)
-        row.addWidget(self.lang_combo, 1)
-        root.addLayout(row)
+        for code, native_name in SUPPORTED_LANGUAGES:
+            self.lang_combo.addItem(native_name, code)
+        cur_lang = get_language()
+        lang_idx = self.lang_combo.findData(cur_lang)
+        if lang_idx >= 0:
+            self.lang_combo.setCurrentIndex(lang_idx)
+        self.lang_combo.currentIndexChanged.connect(self._on_lang_combo_changed)
+        form.addWidget(self.lang_label, 0, 0)
+        form.addWidget(self.lang_combo, 0, 1)
+
+        self.theme_label = QLabel()
+        self.theme_combo = QComboBox()
+        self.theme_combo.addItem("", THEME_LIGHT)
+        self.theme_combo.addItem("", THEME_DARK)
+        cur_theme = get_theme()
+        theme_idx = self.theme_combo.findData(cur_theme)
+        if theme_idx >= 0:
+            self.theme_combo.setCurrentIndex(theme_idx)
+        self.theme_combo.currentIndexChanged.connect(self._on_theme_combo_changed)
+        form.addWidget(self.theme_label, 1, 0)
+        form.addWidget(self.theme_combo, 1, 1)
+
+        root.addLayout(form)
 
         btn_row = QHBoxLayout()
         btn_row.addStretch(1)
@@ -156,17 +115,33 @@ class SettingsDialog(QDialog):
 
         self.retranslate_ui()
 
+    def showEvent(self, event: QShowEvent) -> None:
+        super().showEvent(event)
+        apply_window_titlebar_theme(self, is_dark_theme())
+
     def retranslate_ui(self) -> None:
         self.setWindowTitle(tr("settings_title"))
         self.lang_label.setText(tr("language_label"))
+        self.theme_label.setText(tr("theme_label"))
+        self.theme_combo.blockSignals(True)
+        self.theme_combo.setItemText(0, tr("theme_light"))
+        self.theme_combo.setItemText(1, tr("theme_dark"))
+        self.theme_combo.blockSignals(False)
         self.close_btn.setText(tr("close_btn"))
 
-    def _on_combo_changed(self, index: int) -> None:
+    def _on_lang_combo_changed(self, index: int) -> None:
         lang = self.lang_combo.itemData(index)
         if isinstance(lang, str):
             set_language(lang)
             self.retranslate_ui()
             self._on_language_changed()
+
+    def _on_theme_combo_changed(self, index: int) -> None:
+        theme = self.theme_combo.itemData(index)
+        if isinstance(theme, str):
+            set_theme(theme)
+            self._on_theme_changed()
+            apply_window_titlebar_theme(self, is_dark_theme())
 
 
 class MainWindow(QMainWindow):
@@ -251,9 +226,25 @@ class MainWindow(QMainWindow):
         QShortcut(QKeySequence("E"), self, activated=lambda: self._tool_shortcut(ToolType.ERASER))
         QShortcut(QKeySequence("Escape"), self, activated=self._on_escape)
 
+    def showEvent(self, event: QShowEvent) -> None:
+        super().showEvent(event)
+        apply_window_titlebar_theme(self, is_dark_theme())
+
     def _open_settings_dialog(self) -> None:
-        dlg = SettingsDialog(on_language_changed=self.retranslate_ui, parent=self)
+        dlg = SettingsDialog(
+            on_language_changed=self.retranslate_ui,
+            on_theme_changed=self.apply_theme,
+            parent=self,
+        )
         dlg.exec()
+
+    def apply_theme(self) -> None:
+        app = QApplication.instance()
+        if app is not None:
+            app.setStyleSheet(build_app_stylesheet())
+        apply_window_titlebar_theme(self, is_dark_theme())
+        self.toolbar.refresh_theme()
+        self.canvas.viewport().update()
 
     def retranslate_ui(self) -> None:
         if self.engine.file_path is not None:
@@ -438,12 +429,13 @@ def main() -> int:
     app_icon = _load_app_icon()
     if not app_icon.isNull():
         app.setWindowIcon(app_icon)
-    app.setStyleSheet(APP_STYLESHEET)
+    app.setStyleSheet(build_app_stylesheet())
     initial_pdf = sys.argv[1].strip('"') if len(sys.argv) > 1 else None
     if initial_pdf and not Path(initial_pdf).is_file():
         initial_pdf = None
     window = MainWindow(initial_pdf=initial_pdf)
     window.show()
+    apply_window_titlebar_theme(window, is_dark_theme())
     return app.exec()
 
 

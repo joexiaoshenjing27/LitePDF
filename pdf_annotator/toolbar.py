@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
 
 from annotations import PRESET_COLORS, ToolType
 from i18n import color_tooltip, tr
+from theme import get_palette
 from icons import (
     icon_color_dot,
     icon_eraser,
@@ -119,6 +120,8 @@ class StylePopover(QFrame):
         root.addWidget(self.width_row_widget)
 
         self._last_tool = ToolType.PEN_SOLID
+        self._last_color = "#EF4444"
+        self._last_width = 3.0
 
     @staticmethod
     def _make_subtool_btn(text: str, tip: str, icon) -> QToolButton:
@@ -134,11 +137,29 @@ class StylePopover(QFrame):
 
     @staticmethod
     def _swatch_css(hex_code: str, checked: bool) -> str:
-        border = "2.5px solid #2563EB" if checked else "1.5px solid #CBD5E1"
+        pal = get_palette()
+        border = (
+            f"2.5px solid {pal.swatch_border_active}"
+            if checked
+            else f"1.5px solid {pal.swatch_border}"
+        )
         return (
             f"QPushButton {{ background-color: {hex_code}; border: {border}; "
             f"border-radius: 13px; padding: 0px; }}"
         )
+
+    def refresh_theme(self) -> None:
+        self.solid_btn.setIcon(
+            icon_pen(self._last_color if self._last_tool == ToolType.PEN_SOLID else "#EF4444")
+        )
+        self.marker_btn.setIcon(
+            icon_marker(self._last_color if self._last_tool == ToolType.PEN_MARKER else "#2563EB")
+        )
+        self.highlight_btn.setIcon(
+            icon_highlight(self._last_color if self._last_tool == ToolType.HIGHLIGHT else "#FACC15")
+        )
+        self.eraser_btn.setIcon(icon_eraser())
+        self.sync_state(self._last_tool, self._last_color, self._last_width)
 
     def retranslate_ui(self) -> None:
         self.solid_btn.setText(tr("pen"))
@@ -155,6 +176,8 @@ class StylePopover(QFrame):
 
     def sync_state(self, tool: ToolType, color: str, width: float) -> None:
         self._last_tool = tool
+        self._last_color = color
+        self._last_width = float(width)
         is_pen_family = tool in (
             ToolType.PEN_SOLID,
             ToolType.PEN_MARKER,
@@ -283,7 +306,7 @@ class TopToolBar(QFrame):
 
         for tool_id, ic in [
             ("select", icon_select()),
-            ("text", icon_text("#111827")),
+            ("text", icon_text()),
             ("pen", icon_pen("#EF4444")),
         ]:
             btn = QToolButton()
@@ -383,6 +406,8 @@ class TopToolBar(QFrame):
         self._active_tool = ToolType.SELECT
         self._active_color = "#EF4444"
         self._active_width = 2.5
+        self._last_pen_tool = ToolType.PEN_SOLID
+        self._last_pen_color = "#EF4444"
         self._selected_tb_override = None
 
         for btn in self.findChildren(QAbstractButton):
@@ -466,19 +491,34 @@ class TopToolBar(QFrame):
 
         pen_btn = self._tool_buttons["pen"]
         if tool == ToolType.PEN_SOLID:
+            self._last_pen_tool = tool
+            self._last_pen_color = color
             pen_btn.setText(tr("pen_menu"))
             pen_btn.setIcon(icon_pen(color))
         elif tool == ToolType.PEN_MARKER:
+            self._last_pen_tool = tool
+            self._last_pen_color = color
             pen_btn.setText(tr("marker_menu"))
             pen_btn.setIcon(icon_marker(color))
         elif tool == ToolType.HIGHLIGHT:
+            self._last_pen_tool = tool
+            self._last_pen_color = color
             pen_btn.setText(tr("highlight_menu"))
             pen_btn.setIcon(icon_highlight(color))
         elif tool == ToolType.ERASER:
+            self._last_pen_tool = tool
             pen_btn.setText(tr("eraser_menu"))
             pen_btn.setIcon(icon_eraser())
         else:
             pen_btn.setText(tr("draw"))
+            if self._last_pen_tool == ToolType.PEN_SOLID:
+                pen_btn.setIcon(icon_pen(self._last_pen_color))
+            elif self._last_pen_tool == ToolType.PEN_MARKER:
+                pen_btn.setIcon(icon_marker(self._last_pen_color))
+            elif self._last_pen_tool == ToolType.HIGHLIGHT:
+                pen_btn.setIcon(icon_highlight(self._last_pen_color))
+            elif self._last_pen_tool == ToolType.ERASER:
+                pen_btn.setIcon(icon_eraser())
 
         has_popover = tool in (ToolType.TEXT,) + self.PEN_FAMILY_TOOLS
         self.style_btn.setEnabled(has_popover)
@@ -494,6 +534,29 @@ class TopToolBar(QFrame):
             self.style_btn.setIcon(icon_color_dot("#9CA3AF"))
 
         self.style_popover.sync_state(tool, color, width)
+
+    def refresh_theme(self) -> None:
+        """Regenerate theme-dependent vector icons, swatches, and status badge styling."""
+        self.open_btn.setIcon(icon_open())
+        self.save_as_btn.setIcon(icon_save_as())
+        self.undo_btn.setIcon(icon_undo())
+        self.redo_btn.setIcon(icon_redo())
+        self._tool_buttons["select"].setIcon(icon_select())
+        self._tool_buttons["text"].setIcon(icon_text())
+        self.zoom_out_btn.setIcon(icon_zoom_out())
+        self.zoom_in_btn.setIcon(icon_zoom_in())
+        self.fit_width_btn.setIcon(icon_fit_width())
+        self.fit_page_btn.setIcon(icon_fit_page())
+        self.settings_btn.setIcon(icon_settings())
+
+        self.style_popover.refresh_theme()
+        if self._selected_tb_override is not None:
+            self.set_active_tool(self._active_tool, self._active_color, self._active_width)
+            self.sync_selected_textbox_style(*self._selected_tb_override)
+        else:
+            self.set_active_tool(self._active_tool, self._active_color, self._active_width)
+
+        self.set_save_status(self.save_badge.text(), self._save_state)
 
     def sync_selected_textbox_style(self, color: str | None, font_size: float | None) -> None:
         if color is not None and font_size is not None:

@@ -15,15 +15,16 @@ Always preserve these core architectural invariants when modifying or extending 
 
 | File | Responsibility |
 | :--- | :--- |
-| `main.py` | Entry point, `MainWindow`, `SettingsDialog` (live EN/ZH switcher), global shortcuts, Windows `AppUserModelID`, close-flush. |
+| `main.py` | Entry point, `MainWindow`, `SettingsDialog` (live 11-language & Light/Dark theme switcher), global shortcuts, Windows `AppUserModelID`, close-flush. |
 | `pdf_engine.py` | In-memory PDF loading, HiDPI LRU bitmap cache (`annots=False`), cached `words` and `rawdict` character boxes (`get_page_chars`). |
 | `annotations.py` | 72 DPI annotation dataclasses, `AnnotationStore`, `ToolSettings` (independent color/width per tool), quadratic Bezier smoothing, character-accurate text selection & smart highlight (with scanned-page horizontal fallback), object hit-testing. |
 | `commands.py` | Global `UndoManager` (`Ctrl+Z` / `Ctrl+Y`) including atomic `BatchRemoveAnnotationsCommand` for eraser swipes. |
 | `persistence.py` | `PdfAnnotationSerializer` (native `/Annots` + `lpdf:` metadata in `/Subject`) and `AutoSaveManager` (1.5s debounce, `save_now`, `save_as`). |
 | `canvas_view.py` | `PdfCanvasView(QAbstractScrollArea)` & `InlineTextEditor(QTextEdit)` (IME-friendly). Handles continuous scroll, cursor-centered `Ctrl+Wheel` zoom, `Space+Drag` / Middle-drag pan, default-mode char text selection & `Ctrl+C`/right-click Copy, draggable/resizable textboxes, live style updates, ink drawing, highlight, and vector eraser. |
-| `toolbar.py` | Minimalist single-row toolbar (`Open`, `Save As`, Undo/Redo, `Select`, `Text`, unified `Draw ▾` menu containing `Pen / Marker / Highlight / Eraser`, `Style ▾`, zoom controls, page jump, save status badge, `Settings` gear) with live `retranslate_ui()`. |
-| `icons.py` | 2x HiDPI programmatic vector line-art icons (no external icon font dependency). |
-| `i18n.py` | Bilingual (`en` / `zh`) dictionary and `QSettings("LitePDF", "LitePDF")` persistence. |
+| `toolbar.py` | Minimalist single-row toolbar (`Open`, `Save As`, Undo/Redo, `Select`, `Text`, unified `Draw ▾` menu containing `Pen / Marker / Highlight / Eraser`, `Style ▾`, zoom controls, page jump, save status badge, `Settings` gear) with live `retranslate_ui()` and `refresh_theme()`. |
+| `theme.py` | Light & Dark theme palettes, QSS stylesheet builder, `QSettings` persistence (`ui/theme`), and Windows 10/11 DWM titlebar dark mode support. |
+| `icons.py` | 2x HiDPI programmatic vector line-art icons synced with active theme stroke colors (no external icon font dependency). |
+| `i18n.py` | 11 popular world languages (`en`, `zh`, `zh_TW`, `ja`, `ko`, `es`, `fr`, `de`, `pt`, `ru`, `it`) and `QSettings("LitePDF", "LitePDF")` persistence. |
 | `assets/` | Multi-resolution `app_icon.ico` (16–256px) and `app_icon.png` (512px). |
 | `build_win.spec` | PyInstaller windowed `.exe` spec bundling `assets/`. |
 | `installer/LitePDF_Setup.iss` | Inno Setup 6 script: Start Menu shortcut, Uninstaller, `.pdf` Open With / Default App registry keys. |
@@ -43,7 +44,7 @@ cd pdf_annotator
 pip install -r requirements.txt
 python main.py sample_bilingual.pdf
 
-# Build standalone EXE + Windows Setup Installer (outputs installer_output\LitePDF_Setup_1.0.0.exe)
+# Build standalone EXE + Windows Setup Installer (outputs installer_output\LitePDF_Setup_1.1.0.exe)
 .\build_installer.bat
 
 # Quick headless smoke check (optional)

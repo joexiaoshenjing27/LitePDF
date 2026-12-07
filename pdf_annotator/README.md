@@ -1,20 +1,22 @@
 # LitePDF — Lightweight Local PDF Reader & Annotator for Windows
 
-Built with Python 3.10+, PySide6 (Qt6), and PyMuPDF (`pymupdf`).
+Built with Python 3.10+, PySide6 (Qt6), and PyMuPDF (`pymupdf`).  
+For full documentation, 11-language & Light/Dark theme details, and pre-built Windows Installers, see the root [README.md](../README.md) ([简体中文](../README_ZH.md)).
 
 ## Quick Run (Windows)
 
 ```powershell
 cd pdf_annotator
-pip install -r requirements.txt
-python main.py
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe main.py sample_bilingual.pdf
 ```
 
 ## Build Windows Setup Installer (Start Menu + Uninstaller + .pdf Association)
 
 Double-click `build_installer.bat` inside `pdf_annotator/`. When finished, the standard Windows installer will be highlighted automatically at:
 
-`pdf_annotator\installer_output\LitePDF_Setup_1.0.0.exe`
+`pdf_annotator\installer_output\LitePDF_Setup_1.1.0.exe`
 
 To build a portable standalone executable only (`dist\LitePDF.exe`), double-click `build_exe.bat`.
 

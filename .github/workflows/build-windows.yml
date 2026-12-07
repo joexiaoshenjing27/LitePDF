@@ -3,7 +3,11 @@ name: Build Windows Installer
 on:
   push:
     branches: [ main, master ]
+    tags: [ 'v*' ]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build-windows:
@@ -36,6 +40,19 @@ jobs:
         with:
           name: LitePDF-Windows-Installer
           path: |
-            pdf_annotator/installer_output/LitePDF_Setup_1.0.0.exe
+            pdf_annotator/installer_output/LitePDF_Setup_*.exe
             pdf_annotator/dist/LitePDF.exe
           if-no-files-found: error
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          body: |
+            ### Recommended Download (Windows 10 / 11)
+            - **`LitePDF_Setup_1.1.0.exe` (Windows Installer — Recommended)**: Creates Start Menu & Desktop shortcuts, registers `.pdf` Open With / Default App integration, and includes a clean uninstaller.
+            - **`LitePDF.exe` (Portable Standalone)**: Zero-install executable; double-click to run anywhere.
+          files: |
+            pdf_annotator/installer_output/LitePDF_Setup_*.exe
+            pdf_annotator/dist/LitePDF.exe
