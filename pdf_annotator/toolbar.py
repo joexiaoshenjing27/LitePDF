@@ -1,16 +1,17 @@
-"""Minimalist single-row top toolbar with crisp vector icons, unified pen menu, settings, and save badge."""
+"""Minimalist single-row top toolbar with Apple HIG segmented control, floating popover, and save badge."""
 
 from __future__ import annotations
 
 from typing import Dict
 
 from PySide6.QtCore import QPoint, QSize, Qt, Signal
-from PySide6.QtGui import QIntValidator
+from PySide6.QtGui import QColor, QIntValidator
 from PySide6.QtWidgets import (
     QAbstractButton,
     QButtonGroup,
     QComboBox,
     QFrame,
+    QGraphicsDropShadowEffect,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -23,7 +24,6 @@ from PySide6.QtWidgets import (
 
 from annotations import PRESET_COLORS, ToolType
 from i18n import color_tooltip, tr
-from theme import get_palette
 from icons import (
     icon_color_dot,
     icon_eraser,
@@ -42,25 +42,38 @@ from icons import (
     icon_zoom_in,
     icon_zoom_out,
 )
+from theme import get_palette, is_dark_theme
 
 
-class StylePopover(QFrame):
-    """Floating popup for unified pen menu (Solid / Marker / Highlight / Eraser), colors, and width."""
+class StylePopover(QWidget):
+    """Floating elevated popover for unified pen menu (Solid / Marker / Highlight / Eraser), colors, and width."""
 
     color_selected = Signal(str)
     width_changed = Signal(float)
     pen_subtype_selected = Signal(str)  # "pen_solid" | "pen_marker" | "highlight" | "eraser"
 
     def __init__(self, parent: QWidget | None = None) -> None:
-        super().__init__(parent, Qt.WindowType.Popup)
-        self.setObjectName("StylePopover")
-        self.setFixedWidth(308)
+        super().__init__(parent, Qt.WindowType.Popup | Qt.WindowType.FramelessWindowHint)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+        self.setFixedWidth(336)
 
-        root = QVBoxLayout(self)
-        root.setContentsMargins(12, 10, 12, 10)
-        root.setSpacing(10)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(10, 6, 10, 14)
+        outer.setSpacing(0)
 
-        self.pen_row = QWidget(self)
+        self._card = QFrame(self)
+        self._card.setObjectName("StylePopover")
+        self._shadow = QGraphicsDropShadowEffect(self._card)
+        self._shadow.setBlurRadius(22)
+        self._shadow.setOffset(0, 6)
+        self._card.setGraphicsEffect(self._shadow)
+        outer.addWidget(self._card)
+
+        root = QVBoxLayout(self._card)
+        root.setContentsMargins(14, 12, 14, 12)
+        root.setSpacing(12)
+
+        self.pen_row = QWidget(self._card)
         pen_layout = QHBoxLayout(self.pen_row)
         pen_layout.setContentsMargins(0, 0, 0, 0)
         pen_layout.setSpacing(6)
@@ -84,14 +97,14 @@ class StylePopover(QFrame):
             pen_layout.addWidget(b, 1)
         root.addWidget(self.pen_row)
 
-        self.color_row_widget = QWidget(self)
+        self.color_row_widget = QWidget(self._card)
         color_row = QHBoxLayout(self.color_row_widget)
         color_row.setContentsMargins(0, 0, 0, 0)
         color_row.setSpacing(10)
         self._color_buttons: Dict[str, QPushButton] = {}
         for _name, hex_code in PRESET_COLORS:
             btn = QPushButton()
-            btn.setFixedSize(26, 26)
+            btn.setFixedSize(24, 24)
             btn.setCheckable(True)
             btn.setToolTip(color_tooltip(hex_code))
             btn.setStyleSheet(self._swatch_css(hex_code, checked=False))
@@ -101,7 +114,7 @@ class StylePopover(QFrame):
         color_row.addStretch(1)
         root.addWidget(self.color_row_widget)
 
-        self.width_row_widget = QWidget(self)
+        self.width_row_widget = QWidget(self._card)
         width_row = QHBoxLayout(self.width_row_widget)
         width_row.setContentsMargins(0, 0, 0, 0)
         width_row.setSpacing(8)
@@ -122,6 +135,7 @@ class StylePopover(QFrame):
         self._last_tool = ToolType.PEN_SOLID
         self._last_color = "#EF4444"
         self._last_width = 3.0
+        self._update_shadow_color()
 
     @staticmethod
     def _make_subtool_btn(text: str, tip: str, icon) -> QToolButton:
@@ -145,10 +159,17 @@ class StylePopover(QFrame):
         )
         return (
             f"QPushButton {{ background-color: {hex_code}; border: {border}; "
-            f"border-radius: 13px; padding: 0px; }}"
+            f"border-radius: 12px; padding: 0px; }}"
         )
 
+    def _update_shadow_color(self) -> None:
+        if is_dark_theme():
+            self._shadow.setColor(QColor(0, 0, 0, 140))
+        else:
+            self._shadow.setColor(QColor(15, 23, 42, 42))
+
     def refresh_theme(self) -> None:
+        self._update_shadow_color()
         self.solid_btn.setIcon(
             icon_pen(self._last_color if self._last_tool == ToolType.PEN_SOLID else "#EF4444")
         )
@@ -190,12 +211,28 @@ class StylePopover(QFrame):
             self.marker_btn.setChecked(tool == ToolType.PEN_MARKER)
             self.highlight_btn.setChecked(tool == ToolType.HIGHLIGHT)
             self.eraser_btn.setChecked(tool == ToolType.ERASER)
-            if tool == ToolType.PEN_SOLID:
-                self.solid_btn.setIcon(icon_pen(color))
-            elif tool == ToolType.PEN_MARKER:
-                self.marker_btn.setIcon(icon_marker(color))
-            elif tool == ToolType.HIGHLIGHT:
-                self.highlight_btn.setIcon(icon_highlight(color))
+            active_tint = "#5AC8FA" if is_dark_theme() else "#0066CC"
+            self.solid_btn.setIcon(
+                icon_pen(
+                    color if tool == ToolType.PEN_SOLID else "#EF4444",
+                    stroke_color=active_tint if tool == ToolType.PEN_SOLID else None,
+                )
+            )
+            self.marker_btn.setIcon(
+                icon_marker(
+                    color if tool == ToolType.PEN_MARKER else "#2563EB",
+                    stroke_color=active_tint if tool == ToolType.PEN_MARKER else None,
+                )
+            )
+            self.highlight_btn.setIcon(
+                icon_highlight(
+                    color if tool == ToolType.HIGHLIGHT else "#FACC15",
+                    stroke_color=active_tint if tool == ToolType.HIGHLIGHT else None,
+                )
+            )
+            self.eraser_btn.setIcon(
+                icon_eraser(stroke_color=active_tint if tool == ToolType.ERASER else None)
+            )
 
         show_style_controls = tool != ToolType.ERASER
         self.color_row_widget.setVisible(show_style_controls)
@@ -230,7 +267,7 @@ class StylePopover(QFrame):
 
 
 class TopToolBar(QFrame):
-    """Compact single-row toolbar with crisp icons, navigation, zoom, unified pen menu, settings, and save badge."""
+    """Compact single-row toolbar with crisp icons, segmented mode control, navigation, zoom, and save badge."""
 
     open_requested = Signal()
     save_as_requested = Signal()
@@ -259,47 +296,68 @@ class TopToolBar(QFrame):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("TopToolBar")
-        self.setFixedHeight(48)
+        self.setFixedHeight(52)
 
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(12, 4, 12, 4)
-        layout.setSpacing(6)
+        layout.setContentsMargins(10, 6, 10, 6)
+        layout.setSpacing(4)
 
         # 1. File open & Save As
+        file_group = QHBoxLayout()
+        file_group.setContentsMargins(0, 0, 0, 0)
+        file_group.setSpacing(2)
+
         self.open_btn = QToolButton()
         self.open_btn.setIcon(icon_open())
         self.open_btn.setIconSize(QSize(18, 18))
+        self.open_btn.setFixedHeight(30)
         self.open_btn.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         self.open_btn.clicked.connect(self.open_requested.emit)
-        layout.addWidget(self.open_btn)
+        file_group.addWidget(self.open_btn)
 
         self.save_as_btn = QToolButton()
         self.save_as_btn.setIcon(icon_save_as())
         self.save_as_btn.setIconSize(QSize(18, 18))
+        self.save_as_btn.setFixedHeight(30)
         self.save_as_btn.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         self.save_as_btn.clicked.connect(self.save_as_requested.emit)
-        layout.addWidget(self.save_as_btn)
+        file_group.addWidget(self.save_as_btn)
+        layout.addLayout(file_group)
 
         layout.addWidget(self._make_divider())
 
         # 2. Undo / Redo
+        history_group = QHBoxLayout()
+        history_group.setContentsMargins(0, 0, 0, 0)
+        history_group.setSpacing(2)
+
         self.undo_btn = QToolButton()
         self.undo_btn.setIcon(icon_undo())
         self.undo_btn.setIconSize(QSize(18, 18))
+        self.undo_btn.setFixedSize(30, 30)
         self.undo_btn.setEnabled(False)
         self.undo_btn.clicked.connect(self.undo_requested.emit)
-        layout.addWidget(self.undo_btn)
+        history_group.addWidget(self.undo_btn)
 
         self.redo_btn = QToolButton()
         self.redo_btn.setIcon(icon_redo())
         self.redo_btn.setIconSize(QSize(18, 18))
+        self.redo_btn.setFixedSize(30, 30)
         self.redo_btn.setEnabled(False)
         self.redo_btn.clicked.connect(self.redo_requested.emit)
-        layout.addWidget(self.redo_btn)
+        history_group.addWidget(self.redo_btn)
+        layout.addLayout(history_group)
 
         layout.addWidget(self._make_divider())
 
-        # 3. Tool group
+        # 3. Tool segmented control + Style pill
+        self.tool_segmented = QFrame(self)
+        self.tool_segmented.setObjectName("ToolSegmentedControl")
+        self.tool_segmented.setFixedHeight(32)
+        seg_layout = QHBoxLayout(self.tool_segmented)
+        seg_layout.setContentsMargins(3, 3, 3, 3)
+        seg_layout.setSpacing(2)
+
         self.tool_group = QButtonGroup(self)
         self.tool_group.setExclusive(True)
         self._tool_buttons: Dict[str, QToolButton] = {}
@@ -311,7 +369,8 @@ class TopToolBar(QFrame):
         ]:
             btn = QToolButton()
             btn.setIcon(ic)
-            btn.setIconSize(QSize(19, 19))
+            btn.setIconSize(QSize(18, 18))
+            btn.setFixedHeight(26)
             btn.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
             btn.setCheckable(True)
             if tool_id == "pen":
@@ -320,13 +379,16 @@ class TopToolBar(QFrame):
                 btn.clicked.connect(lambda _checked=False, tid=tool_id: self.tool_selected.emit(tid))
             self.tool_group.addButton(btn)
             self._tool_buttons[tool_id] = btn
-            layout.addWidget(btn)
+            seg_layout.addWidget(btn)
 
         self._tool_buttons["select"].setChecked(True)
+        layout.addWidget(self.tool_segmented)
 
         self.style_btn = QToolButton()
+        self.style_btn.setObjectName("StyleButton")
         self.style_btn.setIcon(icon_color_dot("#EF4444"))
-        self.style_btn.setIconSize(QSize(16, 16))
+        self.style_btn.setIconSize(QSize(15, 15))
+        self.style_btn.setFixedHeight(30)
         self.style_btn.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         self.style_btn.clicked.connect(self._toggle_style_popover)
         layout.addWidget(self.style_btn)
@@ -339,58 +401,77 @@ class TopToolBar(QFrame):
         layout.addWidget(self._make_divider())
 
         # 4. Zoom controls
+        zoom_group = QHBoxLayout()
+        zoom_group.setContentsMargins(0, 0, 0, 0)
+        zoom_group.setSpacing(3)
+
         self.zoom_out_btn = QToolButton()
         self.zoom_out_btn.setIcon(icon_zoom_out())
         self.zoom_out_btn.setIconSize(QSize(18, 18))
+        self.zoom_out_btn.setFixedSize(30, 30)
         self.zoom_out_btn.clicked.connect(self.zoom_out_requested.emit)
-        layout.addWidget(self.zoom_out_btn)
+        zoom_group.addWidget(self.zoom_out_btn)
 
         self.zoom_combo = QComboBox()
-        self.zoom_combo.setFixedWidth(78)
+        self.zoom_combo.setFixedSize(70, 30)
         for preset in self.ZOOM_PRESETS:
             self.zoom_combo.addItem(f"{int(preset * 100)}%", preset)
         self.zoom_combo.setCurrentIndex(2)
         self.zoom_combo.currentIndexChanged.connect(self._on_zoom_combo_changed)
-        layout.addWidget(self.zoom_combo)
+        zoom_group.addWidget(self.zoom_combo)
 
         self.zoom_in_btn = QToolButton()
         self.zoom_in_btn.setIcon(icon_zoom_in())
         self.zoom_in_btn.setIconSize(QSize(18, 18))
+        self.zoom_in_btn.setFixedSize(30, 30)
         self.zoom_in_btn.clicked.connect(self.zoom_in_requested.emit)
-        layout.addWidget(self.zoom_in_btn)
+        zoom_group.addWidget(self.zoom_in_btn)
 
         self.fit_width_btn = QToolButton()
         self.fit_width_btn.setIcon(icon_fit_width())
         self.fit_width_btn.setIconSize(QSize(18, 18))
+        self.fit_width_btn.setFixedSize(30, 30)
         self.fit_width_btn.clicked.connect(self.fit_width_requested.emit)
-        layout.addWidget(self.fit_width_btn)
+        zoom_group.addWidget(self.fit_width_btn)
 
         self.fit_page_btn = QToolButton()
         self.fit_page_btn.setIcon(icon_fit_page())
         self.fit_page_btn.setIconSize(QSize(18, 18))
+        self.fit_page_btn.setFixedSize(30, 30)
         self.fit_page_btn.clicked.connect(self.fit_page_requested.emit)
-        layout.addWidget(self.fit_page_btn)
+        zoom_group.addWidget(self.fit_page_btn)
+        layout.addLayout(zoom_group)
 
         layout.addWidget(self._make_divider())
 
-        # 5. Page jump
+        # 5. Cohesive Page pill
+        self.page_pill = QFrame(self)
+        self.page_pill.setObjectName("PagePill")
+        self.page_pill.setFixedHeight(30)
+        page_layout = QHBoxLayout(self.page_pill)
+        page_layout.setContentsMargins(8, 0, 10, 0)
+        page_layout.setSpacing(2)
+
         self.page_input = QLineEdit("0")
-        self.page_input.setFixedWidth(42)
+        self.page_input.setObjectName("PageInput")
+        self.page_input.setFixedWidth(34)
         self.page_input.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.page_input.setValidator(QIntValidator(1, 99999, self))
         self.page_input.returnPressed.connect(self._on_page_input_commit)
-        layout.addWidget(self.page_input)
+        page_layout.addWidget(self.page_input)
 
         self.page_total_label = QLabel("/ 0")
         self.page_total_label.setObjectName("MutedLabel")
-        layout.addWidget(self.page_total_label)
+        page_layout.addWidget(self.page_total_label)
+        layout.addWidget(self.page_pill)
 
         layout.addStretch(1)
 
         # 6. Right-side save status badge & Settings gear button
-        self.save_badge = QPushButton(tr("status_idle"))
+        self.save_badge = QPushButton()
         self.save_badge.setObjectName("SaveBadge")
         self.save_badge.setFlat(True)
+        self.save_badge.setFixedHeight(26)
         self.save_badge.setCursor(Qt.CursorShape.ArrowCursor)
         self.save_badge.clicked.connect(self._on_save_badge_clicked)
         layout.addWidget(self.save_badge)
@@ -398,6 +479,7 @@ class TopToolBar(QFrame):
         self.settings_btn = QToolButton()
         self.settings_btn.setIcon(icon_settings())
         self.settings_btn.setIconSize(QSize(18, 18))
+        self.settings_btn.setFixedSize(30, 30)
         self.settings_btn.clicked.connect(self.settings_requested.emit)
         layout.addWidget(self.settings_btn)
 
@@ -420,7 +502,7 @@ class TopToolBar(QFrame):
         line = QFrame()
         line.setFrameShape(QFrame.Shape.VLine)
         line.setObjectName("ToolbarDivider")
-        line.setFixedHeight(20)
+        line.setFixedSize(1, 20)
         return line
 
     def retranslate_ui(self) -> None:
@@ -428,8 +510,11 @@ class TopToolBar(QFrame):
         self.open_btn.setToolTip(tr("open_tip"))
         self.save_as_btn.setText(tr("save_as"))
         self.save_as_btn.setToolTip(tr("save_as_tip"))
+
         self.undo_btn.setToolTip(tr("undo_tip"))
+        self.undo_btn.setAccessibleName(tr("undo_tip"))
         self.redo_btn.setToolTip(tr("redo_tip"))
+        self.redo_btn.setAccessibleName(tr("redo_tip"))
 
         self._tool_buttons["select"].setText(tr("select"))
         self._tool_buttons["select"].setToolTip(tr("select_tip"))
@@ -439,12 +524,19 @@ class TopToolBar(QFrame):
 
         self.style_btn.setToolTip(tr("style_tip"))
         self.zoom_out_btn.setToolTip(tr("zoom_out_tip"))
+        self.zoom_out_btn.setAccessibleName(tr("zoom_out_tip"))
         self.zoom_combo.setToolTip(tr("zoom_preset_tip"))
+        self.zoom_combo.setAccessibleName(tr("zoom_preset_tip"))
         self.zoom_in_btn.setToolTip(tr("zoom_in_tip"))
+        self.zoom_in_btn.setAccessibleName(tr("zoom_in_tip"))
         self.fit_width_btn.setToolTip(tr("fit_width_tip"))
+        self.fit_width_btn.setAccessibleName(tr("fit_width_tip"))
         self.fit_page_btn.setToolTip(tr("fit_page_tip"))
+        self.fit_page_btn.setAccessibleName(tr("fit_page_tip"))
         self.page_input.setToolTip(tr("page_jump_tip"))
+        self.page_input.setAccessibleName(tr("page_jump_tip"))
         self.settings_btn.setToolTip(tr("settings_tip"))
+        self.settings_btn.setAccessibleName(tr("settings_tip"))
 
         self.style_popover.retranslate_ui()
         if self._selected_tb_override is not None:
@@ -475,6 +567,11 @@ class TopToolBar(QFrame):
             self.zoom_combo.setEditText(pct_text)
         self.zoom_combo.blockSignals(False)
 
+    def _segment_stroke_colors(self) -> tuple[str, str]:
+        pal = get_palette()
+        active_tint = "#5AC8FA" if is_dark_theme() else "#0066CC"
+        return active_tint, pal.text_secondary
+
     def set_active_tool(self, tool: ToolType, color: str, width: float) -> None:
         self._active_tool = tool
         self._active_color = color
@@ -486,39 +583,48 @@ class TopToolBar(QFrame):
         if btn is not None:
             btn.setChecked(True)
 
-        if tool == ToolType.TEXT:
-            self._tool_buttons["text"].setIcon(icon_text(color))
+        active_tint, muted_tint = self._segment_stroke_colors()
+        self._tool_buttons["select"].setIcon(
+            icon_select(stroke_color=active_tint if tool == ToolType.SELECT else muted_tint)
+        )
+        self._tool_buttons["text"].setIcon(
+            icon_text(
+                accent_color=color if tool == ToolType.TEXT else muted_tint,
+                stroke_color=active_tint if tool == ToolType.TEXT else muted_tint,
+            )
+        )
 
         pen_btn = self._tool_buttons["pen"]
+        pen_stroke = active_tint if is_pen_family else muted_tint
         if tool == ToolType.PEN_SOLID:
             self._last_pen_tool = tool
             self._last_pen_color = color
             pen_btn.setText(tr("pen_menu"))
-            pen_btn.setIcon(icon_pen(color))
+            pen_btn.setIcon(icon_pen(color, stroke_color=pen_stroke))
         elif tool == ToolType.PEN_MARKER:
             self._last_pen_tool = tool
             self._last_pen_color = color
             pen_btn.setText(tr("marker_menu"))
-            pen_btn.setIcon(icon_marker(color))
+            pen_btn.setIcon(icon_marker(color, stroke_color=pen_stroke))
         elif tool == ToolType.HIGHLIGHT:
             self._last_pen_tool = tool
             self._last_pen_color = color
             pen_btn.setText(tr("highlight_menu"))
-            pen_btn.setIcon(icon_highlight(color))
+            pen_btn.setIcon(icon_highlight(color, stroke_color=pen_stroke))
         elif tool == ToolType.ERASER:
             self._last_pen_tool = tool
             pen_btn.setText(tr("eraser_menu"))
-            pen_btn.setIcon(icon_eraser())
+            pen_btn.setIcon(icon_eraser(stroke_color=pen_stroke))
         else:
             pen_btn.setText(tr("draw"))
             if self._last_pen_tool == ToolType.PEN_SOLID:
-                pen_btn.setIcon(icon_pen(self._last_pen_color))
+                pen_btn.setIcon(icon_pen(self._last_pen_color, stroke_color=muted_tint))
             elif self._last_pen_tool == ToolType.PEN_MARKER:
-                pen_btn.setIcon(icon_marker(self._last_pen_color))
+                pen_btn.setIcon(icon_marker(self._last_pen_color, stroke_color=muted_tint))
             elif self._last_pen_tool == ToolType.HIGHLIGHT:
-                pen_btn.setIcon(icon_highlight(self._last_pen_color))
+                pen_btn.setIcon(icon_highlight(self._last_pen_color, stroke_color=muted_tint))
             elif self._last_pen_tool == ToolType.ERASER:
-                pen_btn.setIcon(icon_eraser())
+                pen_btn.setIcon(icon_eraser(stroke_color=muted_tint))
 
         has_popover = tool in (ToolType.TEXT,) + self.PEN_FAMILY_TOOLS
         self.style_btn.setEnabled(has_popover)
@@ -531,18 +637,16 @@ class TopToolBar(QFrame):
             self.style_btn.setIcon(icon_color_dot(color))
         else:
             self.style_btn.setText(tr("style_menu"))
-            self.style_btn.setIcon(icon_color_dot("#9CA3AF"))
+            self.style_btn.setIcon(icon_color_dot(get_palette().text_secondary))
 
         self.style_popover.sync_state(tool, color, width)
 
     def refresh_theme(self) -> None:
-        """Regenerate theme-dependent vector icons, swatches, and status badge styling."""
+        """Regenerate theme-dependent vector icons, swatches, popover shadow, and status badge styling."""
         self.open_btn.setIcon(icon_open())
         self.save_as_btn.setIcon(icon_save_as())
         self.undo_btn.setIcon(icon_undo())
         self.redo_btn.setIcon(icon_redo())
-        self._tool_buttons["select"].setIcon(icon_select())
-        self._tool_buttons["text"].setIcon(icon_text())
         self.zoom_out_btn.setIcon(icon_zoom_out())
         self.zoom_in_btn.setIcon(icon_zoom_in())
         self.fit_width_btn.setIcon(icon_fit_width())
@@ -575,7 +679,8 @@ class TopToolBar(QFrame):
 
     def set_save_status(self, text: str, state: str = "idle") -> None:
         self._save_state = state
-        self.save_badge.setText(text)
+        display_text = text if text.startswith("● ") else f"● {text}"
+        self.save_badge.setText(display_text)
         self.save_badge.setProperty("state", state)
         self.save_badge.setCursor(
             Qt.CursorShape.PointingHandCursor
@@ -599,7 +704,7 @@ class TopToolBar(QFrame):
             self.style_popover.sync_state(ToolType.TEXT, self._selected_tb_override[0], self._selected_tb_override[1])
         else:
             self.style_popover.sync_state(self._active_tool, self._active_color, self._active_width)
-        pos = anchor_btn.mapToGlobal(QPoint(0, anchor_btn.height() + 4))
+        pos = anchor_btn.mapToGlobal(QPoint(-10, anchor_btn.height() + 2))
         self.style_popover.move(pos)
         self.style_popover.show()
 

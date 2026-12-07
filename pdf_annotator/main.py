@@ -7,14 +7,29 @@ import sys
 from pathlib import Path
 from typing import Optional
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QCloseEvent, QIcon, QKeySequence, QShortcut, QShowEvent
+from PySide6.QtCore import QRectF, Qt
+from PySide6.QtGui import (
+    QCloseEvent,
+    QColor,
+    QDragEnterEvent,
+    QDropEvent,
+    QFont,
+    QIcon,
+    QKeySequence,
+    QPainter,
+    QPainterPath,
+    QPaintEvent,
+    QPen,
+    QShortcut,
+    QShowEvent,
+)
 from PySide6.QtWidgets import (
     QApplication,
+    QButtonGroup,
     QComboBox,
     QDialog,
     QFileDialog,
-    QGridLayout,
+    QFrame,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -37,6 +52,8 @@ from theme import (
     THEME_LIGHT,
     apply_window_titlebar_theme,
     build_app_stylesheet,
+    configure_app_font,
+    get_palette,
     get_theme,
     is_dark_theme,
     set_theme,
@@ -60,8 +77,100 @@ def _load_app_icon() -> QIcon:
     return QIcon()
 
 
+class ThemePreviewCard(QPushButton):
+    """Visual miniature workspace preview card for Light / Dark appearance selection."""
+
+    def __init__(self, theme_code: str, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self._theme_code = theme_code
+        self._label_text = ""
+        self.setObjectName("ThemeCard")
+        self.setCheckable(True)
+        self.setFixedHeight(112)
+        self.setMinimumWidth(156)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+
+    def set_label(self, text: str) -> None:
+        self._label_text = text
+        self.setAccessibleName(text)
+        self.update()
+
+    def paintEvent(self, event: QPaintEvent) -> None:
+        super().paintEvent(event)
+        pal = get_palette(self._theme_code)
+        cur_pal = get_palette()
+
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+
+        w = float(self.width())
+        preview_rect = QRectF(12.0, 10.0, w - 24.0, 68.0)
+
+        p.save()
+        clip = QPainterPath()
+        clip.addRoundedRect(preview_rect, 7.0, 7.0)
+        p.setClipPath(clip)
+
+        # Mini desk surface
+        p.fillRect(preview_rect, QColor(pal.canvas_bg))
+
+        # Mini top toolbar strip
+        tb_rect = QRectF(preview_rect.x(), preview_rect.y(), preview_rect.width(), 15.0)
+        p.fillRect(tb_rect, QColor(pal.toolbar_bg))
+        p.setPen(QPen(QColor(pal.page_border), 1.0))
+        p.drawLine(tb_rect.bottomLeft(), tb_rect.bottomRight())
+
+        # Mini toolbar controls (left tools + right accent badge)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(pal.text_secondary))
+        p.drawRoundedRect(QRectF(tb_rect.x() + 7, tb_rect.y() + 5, 16, 4.5), 2.0, 2.0)
+        p.drawRoundedRect(QRectF(tb_rect.x() + 27, tb_rect.y() + 5, 12, 4.5), 2.0, 2.0)
+        p.setBrush(QColor(pal.accent))
+        p.drawRoundedRect(QRectF(tb_rect.right() - 19, tb_rect.y() + 5, 12, 4.5), 2.0, 2.0)
+
+        # Mini crisp white PDF sheet inside desk
+        sheet_w = preview_rect.width() * 0.56
+        sheet_x = preview_rect.x() + (preview_rect.width() - sheet_w) * 0.5
+        sheet_rect = QRectF(sheet_x, tb_rect.bottom() + 7.0, sheet_w, 42.0)
+        p.setBrush(QColor(*pal.page_shadow_inner))
+        p.drawRoundedRect(sheet_rect.translated(0, 1.5), 3.0, 3.0)
+        p.setPen(QPen(QColor(pal.page_border), 0.9))
+        p.setBrush(QColor("#FFFFFF"))
+        p.drawRoundedRect(sheet_rect, 3.0, 3.0)
+
+        # Mini content lines & highlight stroke
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor("#D1D5DB"))
+        p.drawRoundedRect(QRectF(sheet_x + 8, sheet_rect.y() + 8, sheet_w - 18, 3.0), 1.5, 1.5)
+        p.setBrush(QColor("#FEF08A"))
+        p.drawRoundedRect(QRectF(sheet_x + 8, sheet_rect.y() + 15, sheet_w * 0.62, 4.5), 1.5, 1.5)
+        p.setBrush(QColor("#CBD5E1"))
+        p.drawRoundedRect(QRectF(sheet_x + 8, sheet_rect.y() + 24, sheet_w - 22, 3.0), 1.5, 1.5)
+        p.drawRoundedRect(QRectF(sheet_x + 8, sheet_rect.y() + 31, sheet_w * 0.48, 3.0), 1.5, 1.5)
+        p.restore()
+
+        # Preview frame border
+        p.setPen(QPen(QColor(pal.page_border), 1.0))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawRoundedRect(preview_rect, 7.0, 7.0)
+
+        # Label underneath
+        lbl_font = QFont(self.font())
+        lbl_font.setPixelSize(12)
+        lbl_font.setWeight(
+            QFont.Weight.DemiBold if self.isChecked() else QFont.Weight.Medium
+        )
+        p.setFont(lbl_font)
+        p.setPen(QColor(cur_pal.accent if self.isChecked() else cur_pal.text_primary))
+        p.drawText(
+            QRectF(8.0, 82.0, w - 16.0, 22.0),
+            Qt.AlignmentFlag.AlignCenter,
+            self._label_text,
+        )
+
+
 class SettingsDialog(QDialog):
-    """Minimalist Settings dialog supporting live multi-language and Light/Dark theme switching."""
+    """macOS-inspired grouped Settings dialog with visual Light/Dark theme cards & 11 languages."""
 
     def __init__(
         self, on_language_changed, on_theme_changed, parent: QWidget | None = None
@@ -69,18 +178,48 @@ class SettingsDialog(QDialog):
         super().__init__(parent)
         self._on_language_changed = on_language_changed
         self._on_theme_changed = on_theme_changed
-        self.setFixedWidth(380)
+        self.setFixedWidth(404)
 
         root = QVBoxLayout(self)
         root.setContentsMargins(18, 16, 18, 16)
         root.setSpacing(14)
 
-        form = QGridLayout()
-        form.setHorizontalSpacing(12)
-        form.setVerticalSpacing(12)
-        form.setColumnStretch(1, 1)
+        # Appearance section
+        appearance_box = QFrame(self)
+        appearance_box.setObjectName("SettingsSection")
+        app_layout = QVBoxLayout(appearance_box)
+        app_layout.setContentsMargins(14, 12, 14, 14)
+        app_layout.setSpacing(10)
+
+        self.theme_label = QLabel()
+        self.theme_label.setObjectName("SettingsSectionTitle")
+        app_layout.addWidget(self.theme_label)
+
+        cards_row = QHBoxLayout()
+        cards_row.setSpacing(12)
+        self.light_card = ThemePreviewCard(THEME_LIGHT, appearance_box)
+        self.dark_card = ThemePreviewCard(THEME_DARK, appearance_box)
+        self._theme_group = QButtonGroup(self)
+        self._theme_group.setExclusive(True)
+        self._theme_group.addButton(self.light_card)
+        self._theme_group.addButton(self.dark_card)
+
+        self.light_card.clicked.connect(lambda: self._on_theme_selected(THEME_LIGHT))
+        self.dark_card.clicked.connect(lambda: self._on_theme_selected(THEME_DARK))
+        cards_row.addWidget(self.light_card, 1)
+        cards_row.addWidget(self.dark_card, 1)
+        app_layout.addLayout(cards_row)
+        root.addWidget(appearance_box)
+
+        # Language section
+        lang_box = QFrame(self)
+        lang_box.setObjectName("SettingsSection")
+        lang_layout = QHBoxLayout(lang_box)
+        lang_layout.setContentsMargins(14, 12, 14, 12)
+        lang_layout.setSpacing(12)
 
         self.lang_label = QLabel()
+        self.lang_label.setObjectName("SettingsSectionTitle")
         self.lang_combo = QComboBox()
         for code, native_name in SUPPORTED_LANGUAGES:
             self.lang_combo.addItem(native_name, code)
@@ -89,44 +228,41 @@ class SettingsDialog(QDialog):
         if lang_idx >= 0:
             self.lang_combo.setCurrentIndex(lang_idx)
         self.lang_combo.currentIndexChanged.connect(self._on_lang_combo_changed)
-        form.addWidget(self.lang_label, 0, 0)
-        form.addWidget(self.lang_combo, 0, 1)
+        lang_layout.addWidget(self.lang_label)
+        lang_layout.addWidget(self.lang_combo, 1)
+        root.addWidget(lang_box)
 
-        self.theme_label = QLabel()
-        self.theme_combo = QComboBox()
-        self.theme_combo.addItem("", THEME_LIGHT)
-        self.theme_combo.addItem("", THEME_DARK)
-        cur_theme = get_theme()
-        theme_idx = self.theme_combo.findData(cur_theme)
-        if theme_idx >= 0:
-            self.theme_combo.setCurrentIndex(theme_idx)
-        self.theme_combo.currentIndexChanged.connect(self._on_theme_combo_changed)
-        form.addWidget(self.theme_label, 1, 0)
-        form.addWidget(self.theme_combo, 1, 1)
-
-        root.addLayout(form)
-
+        # Single prominent action button
         btn_row = QHBoxLayout()
         btn_row.addStretch(1)
         self.close_btn = QPushButton()
+        self.close_btn.setObjectName("PrimaryButton")
         self.close_btn.clicked.connect(self.accept)
         btn_row.addWidget(self.close_btn)
         root.addLayout(btn_row)
 
+        self._sync_theme_cards(get_theme())
         self.retranslate_ui()
 
     def showEvent(self, event: QShowEvent) -> None:
         super().showEvent(event)
         apply_window_titlebar_theme(self, is_dark_theme())
 
+    def _sync_theme_cards(self, theme_code: str) -> None:
+        self.light_card.setChecked(theme_code == THEME_LIGHT)
+        self.dark_card.setChecked(theme_code == THEME_DARK)
+        self.light_card.update()
+        self.dark_card.update()
+
+    def select_theme(self, theme_code: str) -> None:
+        self._on_theme_selected(theme_code)
+
     def retranslate_ui(self) -> None:
         self.setWindowTitle(tr("settings_title"))
-        self.lang_label.setText(tr("language_label"))
         self.theme_label.setText(tr("theme_label"))
-        self.theme_combo.blockSignals(True)
-        self.theme_combo.setItemText(0, tr("theme_light"))
-        self.theme_combo.setItemText(1, tr("theme_dark"))
-        self.theme_combo.blockSignals(False)
+        self.light_card.set_label(tr("theme_light"))
+        self.dark_card.set_label(tr("theme_dark"))
+        self.lang_label.setText(tr("language_label"))
         self.close_btn.setText(tr("close_btn"))
 
     def _on_lang_combo_changed(self, index: int) -> None:
@@ -136,12 +272,11 @@ class SettingsDialog(QDialog):
             self.retranslate_ui()
             self._on_language_changed()
 
-    def _on_theme_combo_changed(self, index: int) -> None:
-        theme = self.theme_combo.itemData(index)
-        if isinstance(theme, str):
-            set_theme(theme)
-            self._on_theme_changed()
-            apply_window_titlebar_theme(self, is_dark_theme())
+    def _on_theme_selected(self, theme_code: str) -> None:
+        applied = set_theme(theme_code)
+        self._sync_theme_cards(applied)
+        self._on_theme_changed()
+        apply_window_titlebar_theme(self, is_dark_theme())
 
 
 class MainWindow(QMainWindow):
@@ -154,6 +289,7 @@ class MainWindow(QMainWindow):
         if not app_icon.isNull():
             self.setWindowIcon(app_icon)
         self.resize(1200, 820)
+        self.setAcceptDrops(True)
 
         self.engine = PdfDocumentEngine()
         self.store = AnnotationStore()
@@ -203,6 +339,7 @@ class MainWindow(QMainWindow):
         self.canvas.current_page_changed.connect(self.toolbar.set_page_info)
         self.canvas.annotations_modified.connect(self.auto_save.mark_dirty)
         self.canvas.textbox_selection_changed.connect(self._on_textbox_selection_changed)
+        self.canvas.open_requested.connect(self._open_file_dialog)
 
         self.auto_save.status_changed.connect(self.toolbar.set_save_status)
         self.undo_manager.add_listener(self._sync_undo_redo_ui)
@@ -413,6 +550,25 @@ class MainWindow(QMainWindow):
                 return
         super().keyPressEvent(event)
 
+    def dragEnterEvent(self, event: QDragEnterEvent) -> None:
+        if event.mimeData().hasUrls():
+            for url in event.mimeData().urls():
+                if url.isLocalFile() and url.toLocalFile().lower().endswith(".pdf"):
+                    event.acceptProposedAction()
+                    return
+        super().dragEnterEvent(event)
+
+    def dropEvent(self, event: QDropEvent) -> None:
+        if event.mimeData().hasUrls():
+            for url in event.mimeData().urls():
+                if url.isLocalFile():
+                    path = Path(url.toLocalFile())
+                    if path.suffix.lower() == ".pdf" and path.is_file():
+                        self.open_pdf(path)
+                        event.acceptProposedAction()
+                        return
+        super().dropEvent(event)
+
     def closeEvent(self, event: QCloseEvent) -> None:
         self._flush_pending_changes()
         self.engine.close()
@@ -426,6 +582,7 @@ def main() -> int:
         except Exception:
             pass
     app = QApplication(sys.argv)
+    configure_app_font(app)
     app_icon = _load_app_icon()
     if not app_icon.isNull():
         app.setWindowIcon(app_icon)

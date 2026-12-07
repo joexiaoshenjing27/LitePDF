@@ -4,7 +4,7 @@
 
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011-0078D6?logo=windows)](https://github.com/joexiaoshenjing27/LitePDF)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
-[![Release](https://img.shields.io/badge/Release-v1.1.0-10B981)](https://github.com/joexiaoshenjing27/LitePDF/releases/latest)
+[![Release](https://img.shields.io/badge/Release-v1.2.0-10B981)](https://github.com/joexiaoshenjing27/LitePDF/releases/latest)
 [![Languages](https://img.shields.io/badge/Languages-11%20Supported-0EA5E9)](https://github.com/joexiaoshenjing27/LitePDF)
 [![Theme](https://img.shields.io/badge/Theme-Light%20%26%20Dark-6366F1)](https://github.com/joexiaoshenjing27/LitePDF)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
@@ -17,16 +17,16 @@
 👉 **[Go to the Latest Releases Download Page](https://github.com/joexiaoshenjing27/LitePDF/releases/latest)**
 
 <p align="center">
-  <a href="https://github.com/joexiaoshenjing27/LitePDF/releases/latest/download/LitePDF_Setup_1.1.0.exe"><img src="https://img.shields.io/badge/⬇_Download_Installer_(Recommended)-LitePDF__Setup__1.1.0.exe-10B981?style=for-the-badge&logo=windows" alt="Download Windows Installer"></a>
+  <a href="https://github.com/joexiaoshenjing27/LitePDF/releases/latest/download/LitePDF_Setup_1.2.0.exe"><img src="https://img.shields.io/badge/⬇_Download_Installer_(Recommended)-LitePDF__Setup__1.2.0.exe-10B981?style=for-the-badge&logo=windows" alt="Download Windows Installer"></a>
   <a href="https://github.com/joexiaoshenjing27/LitePDF/releases/latest/download/LitePDF.exe"><img src="https://img.shields.io/badge/⬇_Download_Portable-LitePDF.exe-0078D6?style=for-the-badge&logo=windows" alt="Download Portable EXE"></a>
 </p>
 
 | Package | Recommendation | What it includes |
 |---|---|---|
-| **[LitePDF_Setup_1.1.0.exe](https://github.com/joexiaoshenjing27/LitePDF/releases/latest/download/LitePDF_Setup_1.1.0.exe)** | **Recommended (Installer Priority)** | Standard Windows setup wizard — creates Start Menu & Desktop shortcuts, registers `.pdf` **Open With / Default App** support, and includes a clean uninstaller. |
+| **[LitePDF_Setup_1.2.0.exe](https://github.com/joexiaoshenjing27/LitePDF/releases/latest/download/LitePDF_Setup_1.2.0.exe)** | **Recommended (Installer Priority)** | Standard Windows setup wizard — creates Start Menu & Desktop shortcuts, registers `.pdf` **Open With / Default App** support, includes a clean uninstaller, and **upgrades existing versions in place** while keeping your settings. |
 | **[LitePDF.exe](https://github.com/joexiaoshenjing27/LitePDF/releases/latest/download/LitePDF.exe)** | Portable | Single standalone executable — no installation required, double-click to run directly. |
 
-> ✅ **End Users**: No Python or external runtime is required when using the installer or portable executable. Simply download **`LitePDF_Setup_1.1.0.exe`** from the [Releases page](https://github.com/joexiaoshenjing27/LitePDF/releases/latest) and run it.  
+> ✅ **End Users**: No Python or external runtime is required when using the installer or portable executable. Simply download **`LitePDF_Setup_1.2.0.exe`** from the [Releases page](https://github.com/joexiaoshenjing27/LitePDF/releases/latest) and run it (safe to install directly over older versions).  
 > ⚠️ **Note**: Do **not** download *"Source code (zip)"* unless you are a developer running or building from Python source.
 
 ---
@@ -38,9 +38,9 @@
 - **11 Popular World Languages (Live Switch in Settings)**:
   - `English`, `简体中文`, `繁體中文`, `日本語`, `한국어`, `Español`, `Français`, `Deutsch`, `Português`, `Русский`, `Italiano`
 - **Light & Dark Theme Switching (Live Switch in Settings)**:
-  - Switch seamlessly between **Light** and **Dark** modes in **Settings** (`⚙️`), updating the toolbar, vector icons, popovers, scrollbars, canvas backdrop, and Windows 10/11 native title bar immediately while keeping PDF pages crisp white.
-- **Fast Virtualized Rendering & Smart Annotations**:
-  - Continuous vertical scrolling with an LRU page cache and ±1 page prefetching.
+  - Switch seamlessly between **Light (*Archival Studio*)** and **Dark (*Midnight Desk*)** modes using visual workspace preview cards in **Settings** (`⚙️`), updating the segmented toolbar, vector icons, popovers, scrollbars, canvas backdrop, and Windows 10/11 native title bar immediately while keeping PDF pages crisp white.
+- **Fast Virtualized Rendering, Drag-and-Drop & Smart Annotations**:
+  - Open local files via `Ctrl+O`, the empty-state welcome card, or **dragging and dropping any `.pdf`** into the window; continuous vertical scrolling with an LRU page cache and ±1 page prefetching.
   - Character-accurate PDF text selection & smart highlight (with horizontal strip fallback for scanned pages).
   - Resizable & draggable inline IME text boxes, smooth Bezier ballpoint pen & chisel-tip marker, object-level vector eraser, and global Undo/Redo (`Ctrl+Z` / `Ctrl+Y`).
 
@@ -75,7 +75,7 @@ python -m venv .venv
 ```
 
 ### Build Windows Installer & Portable EXE Locally
-- **Setup Installer (`LitePDF_Setup_1.1.0.exe`)**: Double-click `pdf_annotator\build_installer.bat` (builds `dist\LitePDF.exe` via PyInstaller and packages it with Inno Setup 6).
+- **Setup Installer (`LitePDF_Setup_1.2.0.exe`)**: Double-click `pdf_annotator\build_installer.bat` (builds `dist\LitePDF.exe` via PyInstaller and packages it with Inno Setup 6).
 - **Portable EXE Only (`LitePDF.exe`)**: Double-click `pdf_annotator\build_exe.bat`.
 
 ---

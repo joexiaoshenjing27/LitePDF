@@ -4,7 +4,7 @@
 
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011-0078D6?logo=windows)](https://github.com/joexiaoshenjing27/LitePDF)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
-[![Release](https://img.shields.io/badge/Release-v1.1.0-10B981)](https://github.com/joexiaoshenjing27/LitePDF/releases/latest)
+[![Release](https://img.shields.io/badge/Release-v1.2.0-10B981)](https://github.com/joexiaoshenjing27/LitePDF/releases/latest)
 [![Languages](https://img.shields.io/badge/Languages-11%20Supported-0EA5E9)](https://github.com/joexiaoshenjing27/LitePDF)
 [![Theme](https://img.shields.io/badge/Theme-Light%20%26%20Dark-6366F1)](https://github.com/joexiaoshenjing27/LitePDF)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
@@ -17,16 +17,16 @@
 👉 **[前往 GitHub Releases 最新下载页面](https://github.com/joexiaoshenjing27/LitePDF/releases/latest)**
 
 <p align="center">
-  <a href="https://github.com/joexiaoshenjing27/LitePDF/releases/latest/download/LitePDF_Setup_1.1.0.exe"><img src="https://img.shields.io/badge/⬇_下载安装程序_(推荐)-LitePDF__Setup__1.1.0.exe-10B981?style=for-the-badge&logo=windows" alt="下载 Windows 安装包"></a>
+  <a href="https://github.com/joexiaoshenjing27/LitePDF/releases/latest/download/LitePDF_Setup_1.2.0.exe"><img src="https://img.shields.io/badge/⬇_下载安装程序_(推荐)-LitePDF__Setup__1.2.0.exe-10B981?style=for-the-badge&logo=windows" alt="下载 Windows 安装包"></a>
   <a href="https://github.com/joexiaoshenjing27/LitePDF/releases/latest/download/LitePDF.exe"><img src="https://img.shields.io/badge/⬇_下载绿色便携版-LitePDF.exe-0078D6?style=for-the-badge&logo=windows" alt="下载便携版 EXE"></a>
 </p>
 
 | 安装包类型 | 推荐度 | 说明 |
 |---|---|---|
-| **[LitePDF_Setup_1.1.0.exe](https://github.com/joexiaoshenjing27/LitePDF/releases/latest/download/LitePDF_Setup_1.1.0.exe)** | **首选推荐（安装包）** | 标准 Windows 安装向导：自动创建开始菜单与桌面快捷方式、注册 `.pdf` 右键「打开方式」与默认应用关联，并支持控制面板干净卸载。 |
+| **[LitePDF_Setup_1.2.0.exe](https://github.com/joexiaoshenjing27/LitePDF/releases/latest/download/LitePDF_Setup_1.2.0.exe)** | **首选推荐（安装包）** | 标准 Windows 安装向导：自动创建开始菜单与桌面快捷方式、注册 `.pdf` 右键「打开方式」与默认应用关联、支持干净卸载，并**支持直接覆盖升级旧版本**（自动保留语言与主题设置）。 |
 | **[LitePDF.exe](https://github.com/joexiaoshenjing27/LitePDF/releases/latest/download/LitePDF.exe)** | 绿色便携版 | 单文件免安装版本，下载后双击即可直接运行。 |
 
-> ✅ **普通用户**：使用安装包或便携版均**无需安装 Python 或任何运行环境**，直接前往 [Releases 下载页](https://github.com/joexiaoshenjing27/LitePDF/releases/latest) 下载 **`LitePDF_Setup_1.1.0.exe`** 运行即可。  
+> ✅ **普通用户**：使用安装包或便携版均**无需安装 Python 或任何运行环境**，直接前往 [Releases 下载页](https://github.com/joexiaoshenjing27/LitePDF/releases/latest) 下载 **`LitePDF_Setup_1.2.0.exe`** 运行即可（已装旧版可直接覆盖安装升级）。  
 > ⚠️ **提示**：除非需要阅读或自行编译源码，否则**无需下载** `Source code (zip)`。
 
 ---
@@ -38,9 +38,9 @@
 - **11 种世界热门语言（设置中即时切换）**：
   - `English`、`简体中文`、`繁體中文`、`日本語`、`한국어`、`Español`、`Français`、`Deutsch`、`Português`、`Русский`、`Italiano`
 - **浅色 / 深色双主题切换（设置中即时切换）**：
-  - 点击右上角 **设置（⚙️）** 即可在 **浅色（Light）** 与 **深色（Dark）** 主题间实时切换，同步更新工具栏、矢量图标、样式弹窗、滚动条、画布背景与 Windows 10/11 原生深色标题栏，同时保持 PDF 纸面纯白不偏色。
-- **虚拟化流畅渲染与批注工具**：
-  - 连续垂直滚动，LRU 缓存 + ±1 页预渲染，支持以鼠标为中心的 `Ctrl + 滚轮` 缩放。
+  - 点击右上角 **设置（⚙️）** 即可通过可视化工作区预览卡片在 **浅色（Archival Studio）** 与 **深色（Midnight Desk）** 主题间实时切换，同步更新分段工具栏、矢量图标、样式浮窗、滚动条、画布背景与 Windows 10/11 原生深色标题栏，同时保持 PDF 纸面纯白不偏色。
+- **虚拟化流畅渲染、拖拽打开与批注工具**：
+  - 支持快捷键 `Ctrl+O`、空状态引导卡片或**直接将 `.pdf` 文件拖入窗口**快速打开；连续垂直滚动，LRU 缓存 + ±1 页预渲染，支持以鼠标为中心的 `Ctrl + 滚轮` 缩放。
   - 默认模式支持逐字精确选中与复制文字；提供可拖动/调宽的内联输入法文本框、平滑贝塞尔圆珠笔/记号笔、逐字智能高光笔、对象级矢量橡皮擦与全局撤销/重做。
 
 ---
@@ -74,7 +74,7 @@ python -m venv .venv
 ```
 
 ### 一键构建 Windows 安装包与便携版
-- **构建标准安装包 (`LitePDF_Setup_1.1.0.exe`)**：双击运行 `pdf_annotator\build_installer.bat`（自动调用 PyInstaller 打包 EXE，并使用 Inno Setup 6 生成安装程序）。
+- **构建标准安装包 (`LitePDF_Setup_1.2.0.exe`)**：双击运行 `pdf_annotator\build_installer.bat`（自动调用 PyInstaller 打包 EXE，并使用 Inno Setup 6 生成安装程序）。
 - **仅构建便携版 (`LitePDF.exe`)**：双击运行 `pdf_annotator\build_exe.bat`。
 
 ---

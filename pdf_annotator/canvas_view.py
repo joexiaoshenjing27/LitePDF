@@ -13,6 +13,7 @@ from PySide6.QtGui import (
     QKeyEvent,
     QMouseEvent,
     QPainter,
+    QPainterPath,
     QPaintEvent,
     QPen,
     QTextOption,
@@ -104,6 +105,7 @@ class PdfCanvasView(QAbstractScrollArea):
     current_page_changed = Signal(int, int)  # (1-based page, total pages)
     annotations_modified = Signal()
     textbox_selection_changed = Signal(object)  # FreeTextAnnotation or None
+    open_requested = Signal()
 
     MIN_ZOOM = 0.25
     MAX_ZOOM = 4.0
@@ -147,6 +149,10 @@ class PdfCanvasView(QAbstractScrollArea):
         self._space_pressed: bool = False
         self._is_panning: bool = False
         self._pan_last_pos: QPoint = QPoint()
+
+        # Architectural empty state CTA hitbox
+        self._empty_cta_rect: QRectF = QRectF()
+        self._empty_cta_hovered: bool = False
 
         # Active tool & interactive annotation state
         self._active_tool: ToolType = ToolType.SELECT
@@ -721,14 +727,10 @@ class PdfCanvasView(QAbstractScrollArea):
         painter.fillRect(self.viewport().rect(), QColor(pal.canvas_bg))
 
         if not self._engine.is_open or not self._layouts:
-            painter.setPen(QColor(pal.empty_hint))
-            painter.drawText(
-                self.viewport().rect(),
-                Qt.AlignmentFlag.AlignCenter,
-                tr("empty_hint"),
-            )
+            self._paint_empty_state(painter)
             return
 
+        self._empty_cta_rect = QRectF()
         first, last = self.visible_page_range()
         if first < 0:
             return
@@ -767,6 +769,114 @@ class PdfCanvasView(QAbstractScrollArea):
             painter.setPen(QPen(QColor(pal.page_border), 1.0))
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.drawRect(page_rect)
+
+    def _paint_empty_state(self, painter: QPainter) -> None:
+        pal = get_palette()
+        vp = self.viewport().rect()
+        card_w = min(404.0, max(280.0, float(vp.width()) - 48.0))
+        card_h = 244.0
+        cx = (vp.width() - card_w) * 0.5
+        cy = max(24.0, (vp.height() - card_h) * 0.45)
+        card_rect = QRectF(cx, cy, card_w, card_h)
+
+        # Elevated card shadow & hairline surface
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(*pal.page_shadow_outer))
+        painter.drawRoundedRect(card_rect.translated(0, 6).adjusted(-2, -1, 2, 3), 18.0, 18.0)
+        painter.setBrush(QColor(*pal.page_shadow_inner))
+        painter.drawRoundedRect(card_rect.translated(0, 2).adjusted(0, 0, 0, 1), 16.0, 16.0)
+
+        painter.setPen(QPen(QColor(pal.empty_card_border), 1.0))
+        painter.setBrush(QColor(pal.empty_card_bg))
+        painter.drawRoundedRect(card_rect, 16.0, 16.0)
+
+        # Miniature crisp paper sheet emblem with folded corner & accent ribbon
+        sheet_w, sheet_h = 44.0, 56.0
+        sx = cx + (card_w - sheet_w) * 0.5
+        sy = cy + 28.0
+        fold = 12.0
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(*pal.page_shadow_inner))
+        painter.drawRoundedRect(QRectF(sx + 1, sy + 2, sheet_w, sheet_h), 5.0, 5.0)
+
+        sheet_path = QPainterPath()
+        sheet_path.moveTo(sx + 4, sy)
+        sheet_path.lineTo(sx + sheet_w - fold, sy)
+        sheet_path.lineTo(sx + sheet_w, sy + fold)
+        sheet_path.lineTo(sx + sheet_w, sy + sheet_h - 4)
+        sheet_path.quadTo(sx + sheet_w, sy + sheet_h, sx + sheet_w - 4, sy + sheet_h)
+        sheet_path.lineTo(sx + 4, sy + sheet_h)
+        sheet_path.quadTo(sx, sy + sheet_h, sx, sy + sheet_h - 4)
+        sheet_path.lineTo(sx, sy + 4)
+        sheet_path.quadTo(sx, sy, sx + 4, sy)
+        sheet_path.closeSubpath()
+
+        painter.setPen(QPen(QColor(pal.page_border), 1.2))
+        painter.setBrush(QColor("#FFFFFF"))
+        painter.drawPath(sheet_path)
+
+        # Dog-ear fold & accent bookmark tab
+        fold_path = QPainterPath()
+        fold_path.moveTo(sx + sheet_w - fold, sy)
+        fold_path.lineTo(sx + sheet_w - fold, sy + fold)
+        fold_path.lineTo(sx + sheet_w, sy + fold)
+        painter.setPen(QPen(QColor(pal.page_border), 1.0))
+        painter.setBrush(QColor("#F3F4F6"))
+        painter.drawPath(fold_path)
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(pal.accent))
+        painter.drawRoundedRect(QRectF(sx + 7, sy + 1, 7.0, 14.0), 1.5, 1.5)
+
+        # Subtle document rule lines
+        painter.setPen(QPen(QColor("#D1D5DB"), 1.6, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        painter.drawLine(QPointF(sx + 9, sy + 27), QPointF(sx + sheet_w - 10, sy + 27))
+        painter.drawLine(QPointF(sx + 9, sy + 35), QPointF(sx + sheet_w - 10, sy + 35))
+        painter.drawLine(QPointF(sx + 9, sy + 43), QPointF(sx + sheet_w - 17, sy + 43))
+
+        # Title
+        title_font = QFont(self.font())
+        title_font.setPixelSize(17)
+        title_font.setWeight(QFont.Weight.DemiBold)
+        painter.setFont(title_font)
+        painter.setPen(QColor(pal.empty_title))
+        painter.drawText(
+            QRectF(cx + 24, sy + sheet_h + 14, card_w - 48, 24),
+            Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter,
+            "LitePDF",
+        )
+
+        # Hint copy
+        hint_font = QFont(self.font())
+        hint_font.setPixelSize(13)
+        painter.setFont(hint_font)
+        painter.setPen(QColor(pal.empty_hint))
+        painter.drawText(
+            QRectF(cx + 28, sy + sheet_h + 42, card_w - 56, 40),
+            Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop | Qt.TextFlag.TextWordWrap,
+            tr("empty_hint"),
+        )
+
+        # Primary CTA pill button
+        cta_label = tr("open")
+        btn_font = QFont(self.font())
+        btn_font.setPixelSize(13)
+        btn_font.setWeight(QFont.Weight.DemiBold)
+        painter.setFont(btn_font)
+        text_w = float(painter.fontMetrics().horizontalAdvance(cta_label))
+        btn_w = max(124.0, min(card_w - 64.0, text_w + 48.0))
+        btn_h = 34.0
+        bx = cx + (card_w - btn_w) * 0.5
+        by = cy + card_h - btn_h - 24.0
+        btn_rect = QRectF(bx, by, btn_w, btn_h)
+        self._empty_cta_rect = btn_rect
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(pal.accent_hover if self._empty_cta_hovered else pal.accent))
+        painter.drawRoundedRect(btn_rect, 8.0, 8.0)
+        painter.setPen(QColor(pal.accent_text))
+        painter.drawText(btn_rect, Qt.AlignmentFlag.AlignCenter, cta_label)
 
     def _paint_page_annotations(self, painter: QPainter, page_idx: int) -> None:
         # Draw active PDF text selection (blue translucent highlight)
@@ -932,6 +1042,12 @@ class PdfCanvasView(QAbstractScrollArea):
             event.accept()
             return
 
+        if not self._engine.is_open and event.button() == Qt.MouseButton.LeftButton:
+            if self._empty_cta_rect.contains(event.position()):
+                self.open_requested.emit()
+                event.accept()
+                return
+
         if event.button() != Qt.MouseButton.LeftButton or not self._engine.is_open:
             super().mousePressEvent(event)
             return
@@ -1067,6 +1183,17 @@ class PdfCanvasView(QAbstractScrollArea):
             self.horizontalScrollBar().setValue(self.horizontalScrollBar().value() - delta.x())
             self.verticalScrollBar().setValue(self.verticalScrollBar().value() - delta.y())
             event.accept()
+            return
+
+        if not self._engine.is_open:
+            hovered = self._empty_cta_rect.contains(vp_pos)
+            if hovered != self._empty_cta_hovered:
+                self._empty_cta_hovered = hovered
+                self.viewport().setCursor(
+                    Qt.CursorShape.PointingHandCursor if hovered else Qt.CursorShape.ArrowCursor
+                )
+                self.viewport().update()
+            super().mouseMoveEvent(event)
             return
 
         # Text box move / horizontal resize

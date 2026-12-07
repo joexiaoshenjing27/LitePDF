@@ -33,7 +33,7 @@ def _make_icon(draw_fn: Callable[[QPainter], None], size: int = 20) -> QIcon:
     return QIcon(pm)
 
 
-def _pen(color: Optional[QColor] = None, width: float = 1.75) -> QPen:
+def _pen(color: Optional[QColor] = None, width: float = 1.65) -> QPen:
     return QPen(
         color if color is not None else _stroke_color(),
         width,
@@ -116,9 +116,9 @@ def icon_redo() -> QIcon:
     return _make_icon(draw)
 
 
-def icon_select() -> QIcon:
+def icon_select(stroke_color: Optional[str] = None) -> QIcon:
     def draw(p: QPainter) -> None:
-        p.setPen(_pen())
+        p.setPen(_pen(QColor(stroke_color) if stroke_color else None))
         p.setBrush(Qt.BrushStyle.NoBrush)
         poly = QPolygonF([
             QPointF(6.5, 4.0),
@@ -134,9 +134,9 @@ def icon_select() -> QIcon:
     return _make_icon(draw)
 
 
-def icon_text(accent_color: Optional[str] = None) -> QIcon:
+def icon_text(accent_color: Optional[str] = None, stroke_color: Optional[str] = None) -> QIcon:
     def draw(p: QPainter) -> None:
-        p.setPen(_pen())
+        p.setPen(_pen(QColor(stroke_color) if stroke_color else None))
         p.setBrush(Qt.BrushStyle.NoBrush)
         # Subtle dashed text box corner frame + crisp "A"
         font = QFont("Segoe UI")
@@ -144,15 +144,15 @@ def icon_text(accent_color: Optional[str] = None) -> QIcon:
         font.setBold(True)
         p.setFont(font)
         p.drawText(QRectF(2, 2, 20, 17), Qt.AlignmentFlag.AlignCenter, "A")
-        _draw_accent_bar(p, accent_color or get_palette().icon_stroke)
+        _draw_accent_bar(p, accent_color or stroke_color or get_palette().icon_stroke)
 
     return _make_icon(draw)
 
 
-def icon_pen(accent_color: Optional[str] = "#EF4444") -> QIcon:
+def icon_pen(accent_color: Optional[str] = "#EF4444", stroke_color: Optional[str] = None) -> QIcon:
     """Angled ballpoint pen outline with colored underline bar (PDFaNote style)."""
     def draw(p: QPainter) -> None:
-        p.setPen(_pen())
+        p.setPen(_pen(QColor(stroke_color) if stroke_color else None))
         p.setBrush(Qt.BrushStyle.NoBrush)
         # Pen body & nib tilted 45 deg
         poly = QPolygonF([
@@ -169,10 +169,10 @@ def icon_pen(accent_color: Optional[str] = "#EF4444") -> QIcon:
     return _make_icon(draw)
 
 
-def icon_marker(accent_color: Optional[str] = "#2563EB") -> QIcon:
+def icon_marker(accent_color: Optional[str] = "#2563EB", stroke_color: Optional[str] = None) -> QIcon:
     """Broad chisel-tip marker outline with colored underline bar."""
     def draw(p: QPainter) -> None:
-        p.setPen(_pen())
+        p.setPen(_pen(QColor(stroke_color) if stroke_color else None))
         p.setBrush(Qt.BrushStyle.NoBrush)
         # Thick marker body
         body = QPolygonF([
@@ -195,10 +195,10 @@ def icon_marker(accent_color: Optional[str] = "#2563EB") -> QIcon:
     return _make_icon(draw)
 
 
-def icon_highlight(accent_color: Optional[str] = "#FACC15") -> QIcon:
+def icon_highlight(accent_color: Optional[str] = "#FACC15", stroke_color: Optional[str] = None) -> QIcon:
     """Vertical/angled highlighter outline with bright highlight bar (PDFaNote style)."""
     def draw(p: QPainter) -> None:
-        p.setPen(_pen())
+        p.setPen(_pen(QColor(stroke_color) if stroke_color else None))
         p.setBrush(Qt.BrushStyle.NoBrush)
         # Vertical highlighter barrel + slanted chisel tip
         p.drawRoundedRect(QRectF(7.5, 3.5, 9.0, 7.5), 1.5, 1.5)
@@ -214,10 +214,10 @@ def icon_highlight(accent_color: Optional[str] = "#FACC15") -> QIcon:
     return _make_icon(draw)
 
 
-def icon_eraser() -> QIcon:
+def icon_eraser(stroke_color: Optional[str] = None) -> QIcon:
     """Tilted rectangular eraser outline (PDFaNote style)."""
     def draw(p: QPainter) -> None:
-        p.setPen(_pen())
+        p.setPen(_pen(QColor(stroke_color) if stroke_color else None))
         p.setBrush(Qt.BrushStyle.NoBrush)
         poly = QPolygonF([
             QPointF(13.8, 4.5),
