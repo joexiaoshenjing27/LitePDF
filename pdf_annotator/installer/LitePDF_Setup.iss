@@ -1,6 +1,6 @@
 ; Inno Setup Script for LitePDF Windows Installer
 #define MyAppName "LitePDF"
-#define MyAppVersion "1.2.0"
+#define MyAppVersion "1.2.1"
 #define MyAppPublisher "LitePDF"
 #define MyAppExeName "LitePDF.exe"
 #define MyAppAssocName "PDF Document (LitePDF)"

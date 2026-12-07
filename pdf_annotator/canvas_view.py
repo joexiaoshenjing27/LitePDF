@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import sys
 from bisect import bisect_right
 from dataclasses import dataclass
+from pathlib import Path
 from typing import List, Optional, Tuple
 
 from PySide6.QtCore import QPoint, QPointF, QRectF, Qt, QTimer, Signal
@@ -16,6 +18,7 @@ from PySide6.QtGui import (
     QPainterPath,
     QPaintEvent,
     QPen,
+    QPixmap,
     QTextOption,
     QWheelEvent,
 )
@@ -150,9 +153,14 @@ class PdfCanvasView(QAbstractScrollArea):
         self._is_panning: bool = False
         self._pan_last_pos: QPoint = QPoint()
 
-        # Architectural empty state CTA hitbox
+        # Architectural empty state CTA hitbox & unified app icon
         self._empty_cta_rect: QRectF = QRectF()
         self._empty_cta_hovered: bool = False
+        icon_base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
+        icon_file = icon_base / "assets" / "app_icon.png"
+        self._app_icon_pixmap: QPixmap = (
+            QPixmap(str(icon_file)) if icon_file.is_file() else QPixmap()
+        )
 
         # Active tool & interactive annotation state
         self._active_tool: ToolType = ToolType.SELECT
@@ -790,50 +798,60 @@ class PdfCanvasView(QAbstractScrollArea):
         painter.setBrush(QColor(pal.empty_card_bg))
         painter.drawRoundedRect(card_rect, 16.0, 16.0)
 
-        # Miniature crisp paper sheet emblem with folded corner & accent ribbon
-        sheet_w, sheet_h = 44.0, 56.0
-        sx = cx + (card_w - sheet_w) * 0.5
-        sy = cy + 28.0
-        fold = 12.0
+        # Unified application icon (matching EXE / taskbar / installer icon)
+        icon_size = 64.0
+        ix = cx + (card_w - icon_size) * 0.5
+        iy = cy + 24.0
+        if not self._app_icon_pixmap.isNull():
+            painter.drawPixmap(
+                QRectF(ix, iy, icon_size, icon_size),
+                self._app_icon_pixmap,
+                QRectF(self._app_icon_pixmap.rect()),
+            )
+            content_top = iy + icon_size + 10.0
+        else:
+            sheet_w, sheet_h = 44.0, 56.0
+            sx = cx + (card_w - sheet_w) * 0.5
+            sy = cy + 28.0
+            fold = 12.0
 
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(*pal.page_shadow_inner))
-        painter.drawRoundedRect(QRectF(sx + 1, sy + 2, sheet_w, sheet_h), 5.0, 5.0)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(*pal.page_shadow_inner))
+            painter.drawRoundedRect(QRectF(sx + 1, sy + 2, sheet_w, sheet_h), 5.0, 5.0)
 
-        sheet_path = QPainterPath()
-        sheet_path.moveTo(sx + 4, sy)
-        sheet_path.lineTo(sx + sheet_w - fold, sy)
-        sheet_path.lineTo(sx + sheet_w, sy + fold)
-        sheet_path.lineTo(sx + sheet_w, sy + sheet_h - 4)
-        sheet_path.quadTo(sx + sheet_w, sy + sheet_h, sx + sheet_w - 4, sy + sheet_h)
-        sheet_path.lineTo(sx + 4, sy + sheet_h)
-        sheet_path.quadTo(sx, sy + sheet_h, sx, sy + sheet_h - 4)
-        sheet_path.lineTo(sx, sy + 4)
-        sheet_path.quadTo(sx, sy, sx + 4, sy)
-        sheet_path.closeSubpath()
+            sheet_path = QPainterPath()
+            sheet_path.moveTo(sx + 4, sy)
+            sheet_path.lineTo(sx + sheet_w - fold, sy)
+            sheet_path.lineTo(sx + sheet_w, sy + fold)
+            sheet_path.lineTo(sx + sheet_w, sy + sheet_h - 4)
+            sheet_path.quadTo(sx + sheet_w, sy + sheet_h, sx + sheet_w - 4, sy + sheet_h)
+            sheet_path.lineTo(sx + 4, sy + sheet_h)
+            sheet_path.quadTo(sx, sy + sheet_h, sx, sy + sheet_h - 4)
+            sheet_path.lineTo(sx, sy + 4)
+            sheet_path.quadTo(sx, sy, sx + 4, sy)
+            sheet_path.closeSubpath()
 
-        painter.setPen(QPen(QColor(pal.page_border), 1.2))
-        painter.setBrush(QColor("#FFFFFF"))
-        painter.drawPath(sheet_path)
+            painter.setPen(QPen(QColor(pal.page_border), 1.2))
+            painter.setBrush(QColor("#FFFFFF"))
+            painter.drawPath(sheet_path)
 
-        # Dog-ear fold & accent bookmark tab
-        fold_path = QPainterPath()
-        fold_path.moveTo(sx + sheet_w - fold, sy)
-        fold_path.lineTo(sx + sheet_w - fold, sy + fold)
-        fold_path.lineTo(sx + sheet_w, sy + fold)
-        painter.setPen(QPen(QColor(pal.page_border), 1.0))
-        painter.setBrush(QColor("#F3F4F6"))
-        painter.drawPath(fold_path)
+            fold_path = QPainterPath()
+            fold_path.moveTo(sx + sheet_w - fold, sy)
+            fold_path.lineTo(sx + sheet_w - fold, sy + fold)
+            fold_path.lineTo(sx + sheet_w, sy + fold)
+            painter.setPen(QPen(QColor(pal.page_border), 1.0))
+            painter.setBrush(QColor("#F3F4F6"))
+            painter.drawPath(fold_path)
 
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(pal.accent))
-        painter.drawRoundedRect(QRectF(sx + 7, sy + 1, 7.0, 14.0), 1.5, 1.5)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(pal.accent))
+            painter.drawRoundedRect(QRectF(sx + 7, sy + 1, 7.0, 14.0), 1.5, 1.5)
 
-        # Subtle document rule lines
-        painter.setPen(QPen(QColor("#D1D5DB"), 1.6, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
-        painter.drawLine(QPointF(sx + 9, sy + 27), QPointF(sx + sheet_w - 10, sy + 27))
-        painter.drawLine(QPointF(sx + 9, sy + 35), QPointF(sx + sheet_w - 10, sy + 35))
-        painter.drawLine(QPointF(sx + 9, sy + 43), QPointF(sx + sheet_w - 17, sy + 43))
+            painter.setPen(QPen(QColor("#D1D5DB"), 1.6, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+            painter.drawLine(QPointF(sx + 9, sy + 27), QPointF(sx + sheet_w - 10, sy + 27))
+            painter.drawLine(QPointF(sx + 9, sy + 35), QPointF(sx + sheet_w - 10, sy + 35))
+            painter.drawLine(QPointF(sx + 9, sy + 43), QPointF(sx + sheet_w - 17, sy + 43))
+            content_top = sy + sheet_h + 14.0
 
         # Title
         title_font = QFont(self.font())
@@ -842,7 +860,7 @@ class PdfCanvasView(QAbstractScrollArea):
         painter.setFont(title_font)
         painter.setPen(QColor(pal.empty_title))
         painter.drawText(
-            QRectF(cx + 24, sy + sheet_h + 14, card_w - 48, 24),
+            QRectF(cx + 24, content_top, card_w - 48, 24),
             Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter,
             "LitePDF",
         )
@@ -853,7 +871,7 @@ class PdfCanvasView(QAbstractScrollArea):
         painter.setFont(hint_font)
         painter.setPen(QColor(pal.empty_hint))
         painter.drawText(
-            QRectF(cx + 28, sy + sheet_h + 42, card_w - 56, 40),
+            QRectF(cx + 28, content_top + 28.0, card_w - 56, 40),
             Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop | Qt.TextFlag.TextWordWrap,
             tr("empty_hint"),
         )

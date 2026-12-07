@@ -68,13 +68,12 @@ def _get_resource_path(rel_path: str) -> Path:
 
 
 def _load_app_icon() -> QIcon:
+    icon = QIcon()
     for rel in ("assets/app_icon.ico", "assets/app_icon.png"):
         p = _get_resource_path(rel)
         if p.is_file():
-            icon = QIcon(str(p))
-            if not icon.isNull():
-                return icon
-    return QIcon()
+            icon.addFile(str(p))
+    return icon
 
 
 class ThemePreviewCard(QPushButton):

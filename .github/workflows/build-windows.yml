@@ -51,13 +51,12 @@ jobs:
           generate_release_notes: true
           body: |
             ### Recommended Download (Windows 10 / 11)
-            - **`LitePDF_Setup_1.2.0.exe` (Windows Installer — Recommended)**: Creates Start Menu & Desktop shortcuts, registers `.pdf` Open With / Default App integration, includes a clean uninstaller, and **automatically upgrades existing installations in place while preserving language & theme preferences**.
+            - **`LitePDF_Setup_1.2.1.exe` (Windows Installer — Recommended)**: Creates Start Menu & Desktop shortcuts, registers `.pdf` Open With / Default App integration, includes a clean uninstaller, and **automatically upgrades existing installations in place while preserving language & theme preferences**.
             - **`LitePDF.exe` (Portable Standalone)**: Zero-install executable; double-click to run anywhere.
 
-            ### Highlights in v1.2.0
-            - Apple HIG visual refinement: segmented mode control (`Select / Text / Draw`), unified `30px` toolbar baseline, drop-shadow style popover, and accessible icon labels.
-            - Refined Light (*Archival Studio*) & neutral Dark (*Midnight Desk*) palettes meeting WCAG AA contrast (`>= 4.5:1`).
-            - Visual Light/Dark workspace preview cards in **Settings**, architectural empty-state card with direct **Open** CTA, and drag-and-drop `.pdf` file opening.
+            ### Highlights in v1.2.1
+            - Redesigned unified Apple-HIG squircle application icon across the Windows executable, setup installer, desktop/Start Menu shortcuts, `.pdf` file association, window titlebar/taskbar, and in-app empty-state card.
+            - Includes all `v1.2.0` UI upgrades (segmented mode toolbar, Light *Archival Studio* & Dark *Midnight Desk* themes, visual theme preview cards in Settings, and drag-and-drop `.pdf` opening).
           files: |
             pdf_annotator/installer_output/LitePDF_Setup_*.exe
             pdf_annotator/dist/LitePDF.exe
