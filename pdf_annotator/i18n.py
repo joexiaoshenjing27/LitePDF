@@ -36,6 +36,7 @@ _STRINGS: Dict[str, Dict[str, str]] = {
     LANG_EN: {
         "app_title": "LitePDF — Lightweight PDF Reader & Annotator",
         "empty_hint": "Press Ctrl+O or click Open to load a local PDF file",
+        "drop_pdf_hint": "Drop PDF file here to open",
         "copy_action": "Copy (Ctrl+C)",
         "open": "Open",
         "open_tip": "Open local PDF file (Ctrl+O)",
@@ -100,6 +101,7 @@ _STRINGS: Dict[str, Dict[str, str]] = {
     LANG_ZH: {
         "app_title": "LitePDF — 轻量级 PDF 阅读与批注",
         "empty_hint": "按 Ctrl+O 或点击左上角「打开」加载本地 PDF 文件",
+        "drop_pdf_hint": "松开鼠标即可打开此 PDF 文件",
         "copy_action": "复制 (Ctrl+C)",
         "open": "打开",
         "open_tip": "打开本地 PDF 文件 (Ctrl+O)",
@@ -164,6 +166,7 @@ _STRINGS: Dict[str, Dict[str, str]] = {
     LANG_ZH_TW: {
         "app_title": "LitePDF — 輕量級 PDF 閱讀與註解工具",
         "empty_hint": "按 Ctrl+O 或點擊左上角「開啟」載入本機 PDF 檔案",
+        "drop_pdf_hint": "放開滑鼠即可開啟此 PDF 檔案",
         "copy_action": "複製 (Ctrl+C)",
         "open": "開啟",
         "open_tip": "開啟本機 PDF 檔案 (Ctrl+O)",
@@ -228,6 +231,7 @@ _STRINGS: Dict[str, Dict[str, str]] = {
     LANG_JA: {
         "app_title": "LitePDF — 軽量 PDF リーダー＆注釈ツール",
         "empty_hint": "Ctrl+O を押すか「開く」をクリックしてローカル PDF を読み込みます",
+        "drop_pdf_hint": "ここに PDF ファイルをドロップして開く",
         "copy_action": "コピー (Ctrl+C)",
         "open": "開く",
         "open_tip": "ローカルの PDF ファイルを開く (Ctrl+O)",
@@ -292,6 +296,7 @@ _STRINGS: Dict[str, Dict[str, str]] = {
     LANG_KO: {
         "app_title": "LitePDF — 가벼운 PDF 리더 및 주석 도구",
         "empty_hint": "Ctrl+O를 누르거나 '열기'를 클릭하여 로컬 PDF 파일을 불러오세요",
+        "drop_pdf_hint": "여기에 PDF 파일을 놓아 열기",
         "copy_action": "복사 (Ctrl+C)",
         "open": "열기",
         "open_tip": "로컬 PDF 파일 열기 (Ctrl+O)",
@@ -356,6 +361,7 @@ _STRINGS: Dict[str, Dict[str, str]] = {
     LANG_ES: {
         "app_title": "LitePDF — Lector y anotador ligero de PDF",
         "empty_hint": "Pulsa Ctrl+O o haz clic en Abrir para cargar un PDF local",
+        "drop_pdf_hint": "Suelta el archivo PDF aquí para abrirlo",
         "copy_action": "Copiar (Ctrl+C)",
         "open": "Abrir",
         "open_tip": "Abrir archivo PDF local (Ctrl+O)",
@@ -420,6 +426,7 @@ _STRINGS: Dict[str, Dict[str, str]] = {
     LANG_FR: {
         "app_title": "LitePDF — Lecteur et annotateur PDF léger",
         "empty_hint": "Appuyez sur Ctrl+O ou cliquez sur Ouvrir pour charger un PDF local",
+        "drop_pdf_hint": "Déposez le fichier PDF ici pour l'ouvrir",
         "copy_action": "Copier (Ctrl+C)",
         "open": "Ouvrir",
         "open_tip": "Ouvrir un fichier PDF local (Ctrl+O)",
@@ -484,6 +491,7 @@ _STRINGS: Dict[str, Dict[str, str]] = {
     LANG_DE: {
         "app_title": "LitePDF — Leichter PDF-Reader & Annotator",
         "empty_hint": "Drücken Sie Strg+O oder klicken Sie auf Öffnen, um ein lokales PDF zu laden",
+        "drop_pdf_hint": "PDF-Datei hier ablegen zum Öffnen",
         "copy_action": "Kopieren (Strg+C)",
         "open": "Öffnen",
         "open_tip": "Lokale PDF-Datei öffnen (Ctrl+O)",
@@ -548,6 +556,7 @@ _STRINGS: Dict[str, Dict[str, str]] = {
     LANG_PT: {
         "app_title": "LitePDF — Leitor e anotador leve de PDF",
         "empty_hint": "Pressione Ctrl+O ou clique em Abrir para carregar um PDF local",
+        "drop_pdf_hint": "Solte o arquivo PDF aqui para abrir",
         "copy_action": "Copiar (Ctrl+C)",
         "open": "Abrir",
         "open_tip": "Abrir arquivo PDF local (Ctrl+O)",
@@ -612,6 +621,7 @@ _STRINGS: Dict[str, Dict[str, str]] = {
     LANG_RU: {
         "app_title": "LitePDF — Лёгкий просмотрщик и редактор PDF",
         "empty_hint": "Нажмите Ctrl+O или кнопку «Открыть», чтобы загрузить локальный PDF",
+        "drop_pdf_hint": "Перетащите PDF-файл сюда, чтобы открыть",
         "copy_action": "Копировать (Ctrl+C)",
         "open": "Открыть",
         "open_tip": "Открыть локальный PDF-файл (Ctrl+O)",
@@ -676,6 +686,7 @@ _STRINGS: Dict[str, Dict[str, str]] = {
     LANG_IT: {
         "app_title": "LitePDF — Lettore e annotatore PDF leggero",
         "empty_hint": "Premi Ctrl+O o fai clic su Apri per caricare un PDF locale",
+        "drop_pdf_hint": "Rilascia qui il file PDF per aprirlo",
         "copy_action": "Copia (Ctrl+C)",
         "open": "Apri",
         "open_tip": "Apri file PDF locale (Ctrl+O)",

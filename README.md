@@ -8,7 +8,7 @@
 
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011-0078D6?logo=windows)](https://github.com/joexiaoshenjing27/LitePDF)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
-[![Release](https://img.shields.io/badge/Release-v1.2.1-10B981)](https://github.com/joexiaoshenjing27/LitePDF/releases/latest)
+[![Release](https://img.shields.io/badge/Release-v1.2.2-10B981)](https://github.com/joexiaoshenjing27/LitePDF/releases/latest)
 [![Languages](https://img.shields.io/badge/Languages-11%20Supported-0EA5E9)](https://github.com/joexiaoshenjing27/LitePDF)
 [![Theme](https://img.shields.io/badge/Theme-Light%20%26%20Dark-6366F1)](https://github.com/joexiaoshenjing27/LitePDF)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
@@ -21,16 +21,16 @@
 👉 **[Go to the Latest Releases Download Page](https://github.com/joexiaoshenjing27/LitePDF/releases/latest)**
 
 <p align="center">
-  <a href="https://github.com/joexiaoshenjing27/LitePDF/releases/latest/download/LitePDF_Setup_1.2.1.exe"><img src="https://img.shields.io/badge/⬇_Download_Installer_(Recommended)-LitePDF__Setup__1.2.1.exe-10B981?style=for-the-badge&logo=windows" alt="Download Windows Installer"></a>
+  <a href="https://github.com/joexiaoshenjing27/LitePDF/releases/latest/download/LitePDF_Setup_1.2.2.exe"><img src="https://img.shields.io/badge/⬇_Download_Installer_(Recommended)-LitePDF__Setup__1.2.2.exe-10B981?style=for-the-badge&logo=windows" alt="Download Windows Installer"></a>
   <a href="https://github.com/joexiaoshenjing27/LitePDF/releases/latest/download/LitePDF.exe"><img src="https://img.shields.io/badge/⬇_Download_Portable-LitePDF.exe-0078D6?style=for-the-badge&logo=windows" alt="Download Portable EXE"></a>
 </p>
 
 | Package | Recommendation | What it includes |
 |---|---|---|
-| **[LitePDF_Setup_1.2.1.exe](https://github.com/joexiaoshenjing27/LitePDF/releases/latest/download/LitePDF_Setup_1.2.1.exe)** | **Recommended (Installer Priority)** | Standard Windows setup wizard — creates Start Menu & Desktop shortcuts, registers `.pdf` **Open With / Default App** support, includes a clean uninstaller, and **upgrades existing versions in place** while keeping your settings. |
+| **[LitePDF_Setup_1.2.2.exe](https://github.com/joexiaoshenjing27/LitePDF/releases/latest/download/LitePDF_Setup_1.2.2.exe)** | **Recommended (Installer Priority)** | Standard Windows setup wizard — creates Start Menu & Desktop shortcuts, registers `.pdf` **Open With / Default App** support, includes a clean uninstaller, and **upgrades existing versions in place** while keeping your settings. |
 | **[LitePDF.exe](https://github.com/joexiaoshenjing27/LitePDF/releases/latest/download/LitePDF.exe)** | Portable | Single standalone executable — no installation required, double-click to run directly. |
 
-> ✅ **End Users**: No Python or external runtime is required when using the installer or portable executable. Simply download **`LitePDF_Setup_1.2.1.exe`** from the [Releases page](https://github.com/joexiaoshenjing27/LitePDF/releases/latest) and run it (safe to install directly over older versions).  
+> ✅ **End Users**: No Python or external runtime is required when using the installer or portable executable. Simply download **`LitePDF_Setup_1.2.2.exe`** from the [Releases page](https://github.com/joexiaoshenjing27/LitePDF/releases/latest) and run it (safe to install directly over older versions).  
 > ⚠️ **Note**: Do **not** download *"Source code (zip)"* unless you are a developer running or building from Python source.
 
 ---
@@ -79,7 +79,7 @@ python -m venv .venv
 ```
 
 ### Build Windows Installer & Portable EXE Locally
-- **Setup Installer (`LitePDF_Setup_1.2.1.exe`)**: Double-click `pdf_annotator\build_installer.bat` (builds `dist\LitePDF.exe` via PyInstaller and packages it with Inno Setup 6).
+- **Setup Installer (`LitePDF_Setup_1.2.2.exe`)**: Double-click `pdf_annotator\build_installer.bat` (builds `dist\LitePDF.exe` via PyInstaller and packages it with Inno Setup 6).
 - **Portable EXE Only (`LitePDF.exe`)**: Double-click `pdf_annotator\build_exe.bat`.
 
 ---
@@ -90,6 +90,7 @@ python -m venv .venv
 .
 ├── .github/workflows/build-windows.yml  # Automated CI build & GitHub Release workflow
 ├── AGENTS.md                            # Architecture invariants & developer handoff guide
+├── DESIGN.md                            # Semantic design system specification (Light & Dark)
 ├── LICENSE                              # MIT License
 ├── README.md                            # English documentation (this file)
 ├── README_ZH.md                         # Simplified Chinese documentation (简体中文说明)

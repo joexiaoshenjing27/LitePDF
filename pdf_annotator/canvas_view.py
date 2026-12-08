@@ -50,7 +50,7 @@ from commands import (
 )
 from i18n import tr
 from pdf_engine import PdfDocumentEngine
-from theme import get_palette
+from theme import get_palette, is_dark_theme
 
 
 @dataclass
@@ -88,8 +88,8 @@ class InlineTextEditor(QTextEdit):
         self.setAttribute(Qt.WidgetAttribute.WA_InputMethodEnabled, True)
         self.setWordWrapMode(QTextOption.WrapMode.WrapAtWordBoundaryOrAnywhere)
         self.setStyleSheet(
-            "QTextEdit { background: rgba(255, 255, 255, 225); "
-            "border: 1.5px solid #2563EB; border-radius: 3px; padding: 2px; }"
+            f"QTextEdit {{ background: rgba(255, 255, 255, 225); "
+            f"border: 1.5px solid {get_palette().paper_accent}; border-radius: 3px; padding: 2px; }}"
         )
         self.hide()
 
@@ -153,9 +153,10 @@ class PdfCanvasView(QAbstractScrollArea):
         self._is_panning: bool = False
         self._pan_last_pos: QPoint = QPoint()
 
-        # Architectural empty state CTA hitbox & unified app icon
+        # Architectural empty state CTA hitbox, drag-hover feedback & unified app icon
         self._empty_cta_rect: QRectF = QRectF()
         self._empty_cta_hovered: bool = False
+        self._drag_hover_active: bool = False
         icon_base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
         icon_file = icon_base / "assets" / "app_icon.png"
         self._app_icon_pixmap: QPixmap = (
@@ -240,6 +241,11 @@ class PdfCanvasView(QAbstractScrollArea):
     @property
     def is_editing_text(self) -> bool:
         return self._editing_annot is not None
+
+    def set_drag_hover(self, active: bool) -> None:
+        if self._drag_hover_active != active:
+            self._drag_hover_active = active
+            self.viewport().update()
 
     def _emit_textbox_selection(self) -> None:
         if self._editing_annot is not None:
@@ -619,7 +625,7 @@ class PdfCanvasView(QAbstractScrollArea):
         self._inline_editor.setFont(font)
         self._inline_editor.setStyleSheet(
             f"QTextEdit {{ background: rgba(255, 255, 255, 235); color: {annot.color}; "
-            "border: 1.5px solid #2563EB; border-radius: 3px; padding: 2px; }"
+            f"border: 1.5px solid {get_palette().paper_accent}; border-radius: 3px; padding: 2px; }}"
         )
         self._inline_editor.setGeometry(
             int(round(rect_vp.x())),
@@ -751,14 +757,13 @@ class PdfCanvasView(QAbstractScrollArea):
             layout = self._layouts[idx]
             page_rect = QRectF(layout.x - sx, layout.y - sy, layout.width, layout.height)
 
-            painter.fillRect(
-                page_rect.translated(0, 3).adjusted(-1, -1, 2, 2),
-                QColor(*pal.page_shadow_outer),
-            )
-            painter.fillRect(
-                page_rect.translated(0, 1).adjusted(0, 0, 1, 1),
-                QColor(*pal.page_shadow_inner),
-            )
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(*pal.page_shadow_ambient))
+            painter.drawRoundedRect(page_rect.translated(0, 6).adjusted(-4, -2, 4, 5), 5.0, 5.0)
+            painter.setBrush(QColor(*pal.page_shadow_outer))
+            painter.drawRoundedRect(page_rect.translated(0, 3).adjusted(-2, -1, 2, 3), 3.5, 3.5)
+            painter.setBrush(QColor(*pal.page_shadow_inner))
+            painter.drawRoundedRect(page_rect.translated(0, 1).adjusted(-0.5, 0, 0.5, 1.5), 2.0, 2.0)
             painter.fillRect(page_rect, QColor("#FFFFFF"))
 
             img = self._engine.get_cached_image(idx, self._zoom, dpr)
@@ -778,30 +783,76 @@ class PdfCanvasView(QAbstractScrollArea):
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.drawRect(page_rect)
 
+        if self._drag_hover_active:
+            self._paint_drag_overlay(painter)
+
+    def _paint_drag_overlay(self, painter: QPainter) -> None:
+        pal = get_palette()
+        vp = QRectF(self.viewport().rect())
+        scrim = QColor(20, 20, 22, 185) if is_dark_theme() else QColor(234, 235, 239, 175)
+        painter.fillRect(vp, scrim)
+
+        frame_rect = vp.adjusted(20.0, 20.0, -20.0, -20.0)
+        painter.setPen(QPen(QColor(pal.accent), 2.0, Qt.PenStyle.DashLine))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawRoundedRect(frame_rect, 16.0, 16.0)
+
+        banner_w = min(340.0, max(220.0, vp.width() - 80.0))
+        banner_h = 64.0
+        banner_rect = QRectF(
+            (vp.width() - banner_w) * 0.5,
+            (vp.height() - banner_h) * 0.5,
+            banner_w,
+            banner_h,
+        )
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(*pal.page_shadow_outer))
+        painter.drawRoundedRect(banner_rect.translated(0, 5).adjusted(-2, -1, 2, 3), 16.0, 16.0)
+        painter.setPen(QPen(QColor(pal.accent), 1.5))
+        painter.setBrush(QColor(pal.empty_card_bg))
+        painter.drawRoundedRect(banner_rect, 14.0, 14.0)
+
+        font = QFont(self.font())
+        font.setPixelSize(14)
+        font.setWeight(QFont.Weight.DemiBold)
+        painter.setFont(font)
+        painter.setPen(QColor(pal.text_primary))
+        painter.drawText(
+            banner_rect.adjusted(16.0, 0.0, -16.0, 0.0),
+            Qt.AlignmentFlag.AlignCenter,
+            tr("drop_pdf_hint"),
+        )
+
     def _paint_empty_state(self, painter: QPainter) -> None:
         pal = get_palette()
         vp = self.viewport().rect()
         card_w = min(404.0, max(280.0, float(vp.width()) - 48.0))
-        card_h = 244.0
+        card_h = 264.0
         cx = (vp.width() - card_w) * 0.5
         cy = max(24.0, (vp.height() - card_h) * 0.45)
         card_rect = QRectF(cx, cy, card_w, card_h)
 
-        # Elevated card shadow & hairline surface
+        # 3-layer diffused card shadow & hairline surface (accent dashed frame on PDF drag-hover)
         painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(*pal.page_shadow_ambient))
+        painter.drawRoundedRect(card_rect.translated(0, 10).adjusted(-4, -2, 4, 6), 20.0, 20.0)
         painter.setBrush(QColor(*pal.page_shadow_outer))
-        painter.drawRoundedRect(card_rect.translated(0, 6).adjusted(-2, -1, 2, 3), 18.0, 18.0)
+        painter.drawRoundedRect(card_rect.translated(0, 5).adjusted(-2, -1, 2, 3), 18.0, 18.0)
         painter.setBrush(QColor(*pal.page_shadow_inner))
         painter.drawRoundedRect(card_rect.translated(0, 2).adjusted(0, 0, 0, 1), 16.0, 16.0)
 
-        painter.setPen(QPen(QColor(pal.empty_card_border), 1.0))
-        painter.setBrush(QColor(pal.empty_card_bg))
+        if self._drag_hover_active:
+            painter.setPen(QPen(QColor(pal.accent), 2.0, Qt.PenStyle.DashLine))
+            painter.setBrush(QColor(pal.accent_tint))
+        else:
+            painter.setPen(QPen(QColor(pal.empty_card_border), 1.0))
+            painter.setBrush(QColor(pal.empty_card_bg))
         painter.drawRoundedRect(card_rect, 16.0, 16.0)
 
         # Unified application icon (matching EXE / taskbar / installer icon)
         icon_size = 64.0
         ix = cx + (card_w - icon_size) * 0.5
-        iy = cy + 24.0
+        iy = cy + 22.0
         if not self._app_icon_pixmap.isNull():
             painter.drawPixmap(
                 QRectF(ix, iy, icon_size, icon_size),
@@ -865,15 +916,21 @@ class PdfCanvasView(QAbstractScrollArea):
             "LitePDF",
         )
 
-        # Hint copy
+        # Hint copy (switches to drag-drop prompt while dragging a local .pdf)
         hint_font = QFont(self.font())
         hint_font.setPixelSize(13)
+        if self._drag_hover_active:
+            hint_font.setWeight(QFont.Weight.DemiBold)
+            painter.setPen(QColor(pal.accent))
+            hint_text = tr("drop_pdf_hint")
+        else:
+            painter.setPen(QColor(pal.empty_hint))
+            hint_text = tr("empty_hint")
         painter.setFont(hint_font)
-        painter.setPen(QColor(pal.empty_hint))
         painter.drawText(
-            QRectF(cx + 28, content_top + 28.0, card_w - 56, 40),
+            QRectF(cx + 28, content_top + 26.0, card_w - 56, 38),
             Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop | Qt.TextFlag.TextWordWrap,
-            tr("empty_hint"),
+            hint_text,
         )
 
         # Primary CTA pill button
@@ -886,7 +943,7 @@ class PdfCanvasView(QAbstractScrollArea):
         btn_w = max(124.0, min(card_w - 64.0, text_w + 48.0))
         btn_h = 34.0
         bx = cx + (card_w - btn_w) * 0.5
-        by = cy + card_h - btn_h - 24.0
+        by = cy + 168.0
         btn_rect = QRectF(bx, by, btn_w, btn_h)
         self._empty_cta_rect = btn_rect
 
@@ -896,11 +953,26 @@ class PdfCanvasView(QAbstractScrollArea):
         painter.setPen(QColor(pal.accent_text))
         painter.drawText(btn_rect, Qt.AlignmentFlag.AlignCenter, cta_label)
 
+        # Subtle keyboard shortcut & file-format capsule
+        chip_text = "Ctrl+O  ·  .pdf"
+        chip_font = QFont(self.font())
+        chip_font.setPixelSize(11)
+        chip_font.setWeight(QFont.Weight.Medium)
+        painter.setFont(chip_font)
+        chip_w = float(painter.fontMetrics().horizontalAdvance(chip_text)) + 20.0
+        chip_h = 22.0
+        chip_rect = QRectF(cx + (card_w - chip_w) * 0.5, cy + 214.0, chip_w, chip_h)
+        painter.setPen(QPen(QColor(pal.empty_card_border), 1.0))
+        painter.setBrush(QColor(pal.chip_bg))
+        painter.drawRoundedRect(chip_rect, 6.0, 6.0)
+        painter.setPen(QColor(pal.text_secondary))
+        painter.drawText(chip_rect, Qt.AlignmentFlag.AlignCenter, chip_text)
+
     def _paint_page_annotations(self, painter: QPainter, page_idx: int) -> None:
-        # Draw active PDF text selection (blue translucent highlight)
+        # Draw active PDF text selection (Studio Cobalt translucent highlight)
         if self._text_sel_page == page_idx and self._text_sel_quads:
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(37, 99, 235, 78))
+            painter.setBrush(QColor(0, 102, 204, 68))
             for x0, y0, x1, y1 in self._text_sel_quads:
                 rect = self.pdf_rect_to_viewport(page_idx, x0, y0, x1, y1)
                 painter.drawRoundedRect(rect, 1.5, 1.5)
@@ -990,12 +1062,13 @@ class PdfCanvasView(QAbstractScrollArea):
         painter.drawText(text_rect, annot.text, opt)
 
         if is_selected and not is_eraser_target:
-            painter.setPen(QPen(QColor("#2563EB"), 1.25, Qt.PenStyle.DashLine))
+            accent = QColor(get_palette().paper_accent)
+            painter.setPen(QPen(accent, 1.25, Qt.PenStyle.DashLine))
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.drawRect(rect)
 
             left_h, right_h = self._get_textbox_handle_rects(annot)
-            painter.setPen(QPen(QColor("#2563EB"), 1.5))
+            painter.setPen(QPen(accent, 1.5))
             painter.setBrush(QColor("#FFFFFF"))
             painter.drawEllipse(left_h)
             painter.drawEllipse(right_h)

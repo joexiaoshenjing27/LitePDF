@@ -12,6 +12,7 @@ from PySide6.QtGui import (
     QCloseEvent,
     QColor,
     QDragEnterEvent,
+    QDragLeaveEvent,
     QDropEvent,
     QFont,
     QIcon,
@@ -20,6 +21,7 @@ from PySide6.QtGui import (
     QPainterPath,
     QPaintEvent,
     QPen,
+    QPixmap,
     QShortcut,
     QShowEvent,
 )
@@ -48,6 +50,7 @@ from i18n import SUPPORTED_LANGUAGES, get_language, set_language, tr
 from pdf_engine import PdfDocumentEngine
 from persistence import AutoSaveManager, PdfAnnotationSerializer
 from theme import (
+    ChevronComboBox,
     THEME_DARK,
     THEME_LIGHT,
     apply_window_titlebar_theme,
@@ -59,6 +62,11 @@ from theme import (
     set_theme,
 )
 from toolbar import TopToolBar
+
+try:
+    from __init__ import __version__ as APP_VERSION
+except Exception:
+    APP_VERSION = "1.2.2"
 
 
 def _get_resource_path(rel_path: str) -> Path:
@@ -183,6 +191,37 @@ class SettingsDialog(QDialog):
         root.setContentsMargins(18, 16, 18, 16)
         root.setSpacing(14)
 
+        # Compact brand identity header
+        brand_row = QHBoxLayout()
+        brand_row.setContentsMargins(2, 0, 2, 0)
+        brand_row.setSpacing(10)
+        icon_lbl = QLabel(self)
+        icon_path = _get_resource_path("assets/app_icon.png")
+        if icon_path.is_file():
+            pm = QPixmap(str(icon_path))
+            if not pm.isNull():
+                dpr = max(1.0, float(self.devicePixelRatioF()))
+                scaled = pm.scaled(
+                    int(round(32 * dpr)),
+                    int(round(32 * dpr)),
+                    Qt.AspectRatioMode.KeepAspectRatio,
+                    Qt.TransformationMode.SmoothTransformation,
+                )
+                scaled.setDevicePixelRatio(dpr)
+                icon_lbl.setPixmap(scaled)
+        icon_lbl.setFixedSize(32, 32)
+        brand_row.addWidget(icon_lbl)
+
+        brand_title = QLabel("LitePDF", self)
+        brand_title.setObjectName("SettingsBrandTitle")
+        brand_row.addWidget(brand_title)
+
+        version_pill = QLabel(f"v{APP_VERSION}", self)
+        version_pill.setObjectName("VersionPill")
+        brand_row.addWidget(version_pill)
+        brand_row.addStretch(1)
+        root.addLayout(brand_row)
+
         # Appearance section
         appearance_box = QFrame(self)
         appearance_box.setObjectName("SettingsSection")
@@ -219,7 +258,7 @@ class SettingsDialog(QDialog):
 
         self.lang_label = QLabel()
         self.lang_label.setObjectName("SettingsSectionTitle")
-        self.lang_combo = QComboBox()
+        self.lang_combo = ChevronComboBox()
         for code, native_name in SUPPORTED_LANGUAGES:
             self.lang_combo.addItem(native_name, code)
         cur_lang = get_language()
@@ -553,11 +592,17 @@ class MainWindow(QMainWindow):
         if event.mimeData().hasUrls():
             for url in event.mimeData().urls():
                 if url.isLocalFile() and url.toLocalFile().lower().endswith(".pdf"):
+                    self.canvas.set_drag_hover(True)
                     event.acceptProposedAction()
                     return
         super().dragEnterEvent(event)
 
+    def dragLeaveEvent(self, event: QDragLeaveEvent) -> None:
+        self.canvas.set_drag_hover(False)
+        super().dragLeaveEvent(event)
+
     def dropEvent(self, event: QDropEvent) -> None:
+        self.canvas.set_drag_hover(False)
         if event.mimeData().hasUrls():
             for url in event.mimeData().urls():
                 if url.isLocalFile():

@@ -44,10 +44,21 @@ cd pdf_annotator
 pip install -r requirements.txt
 python main.py sample_bilingual.pdf
 
-# Build standalone EXE + Windows Setup Installer (outputs installer_output\LitePDF_Setup_1.2.1.exe)
+# Build standalone EXE + Windows Setup Installer (outputs installer_output\LitePDF_Setup_1.2.2.exe)
 .\build_installer.bat
 
 # Quick headless smoke check (optional)
 $env:QT_QPA_PLATFORM="offscreen"
 python -c "import main; print('Import OK')"
 ```
+
+## 5. Release & Local Auto-Install Rule (Mandatory)
+- **Design System Source of Truth**: Keep [DESIGN.md](DESIGN.md) synchronized with `pdf_annotator/theme.py`, `toolbar.py`, `canvas_view.py`, `main.py`, and `icons.py` whenever UI tokens or components change.
+- **Automatic Local Installation After Every Update**: Whenever LitePDF is updated and released (`vX.Y.Z`), automatically install the newly built `LitePDF_Setup_X.Y.Z.exe` onto this Windows PC immediately after the GitHub Release build finishes (or after a local `iscc` build if installed):
+  1. Download `LitePDF_Setup_X.Y.Z.exe` from GitHub Releases into a temporary/scratch directory (`gh release download vX.Y.Z -p "LitePDF_Setup_*.exe" --clobber`) so the repository stays clean.
+  2. Run Inno Setup silent per-user in-place upgrade (zero UAC prompt, preserves `QSettings("LitePDF", "LitePDF")` preferences, and closes any running instance safely):
+     ```powershell
+     Start-Process -FilePath "<installer_path>" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/CLOSEAPPLICATIONS","/CURRENTUSER" -Wait -PassThru
+     ```
+  3. Always keep `AppId={{8F93B5C1-4D2A-4B9E-A3E1-7C1D8F2E4A10}}` unchanged in `pdf_annotator/installer/LitePDF_Setup.iss`.
+  4. Verify `ExitCode == 0`, confirm `HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{8F93B5C1-4D2A-4B9E-A3E1-7C1D8F2E4A10}_is1` reports `DisplayVersion = X.Y.Z`, and smoke-verify the installed `LitePDF.exe`.

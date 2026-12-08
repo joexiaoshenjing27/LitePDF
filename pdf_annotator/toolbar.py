@@ -42,7 +42,7 @@ from icons import (
     icon_zoom_in,
     icon_zoom_out,
 )
-from theme import get_palette, is_dark_theme
+from theme import ChevronComboBox, get_palette, is_dark_theme
 
 
 class StylePopover(QWidget):
@@ -412,8 +412,8 @@ class TopToolBar(QFrame):
         self.zoom_out_btn.clicked.connect(self.zoom_out_requested.emit)
         zoom_group.addWidget(self.zoom_out_btn)
 
-        self.zoom_combo = QComboBox()
-        self.zoom_combo.setFixedSize(70, 30)
+        self.zoom_combo = ChevronComboBox()
+        self.zoom_combo.setFixedSize(72, 30)
         for preset in self.ZOOM_PRESETS:
             self.zoom_combo.addItem(f"{int(preset * 100)}%", preset)
         self.zoom_combo.setCurrentIndex(2)
@@ -478,6 +478,7 @@ class TopToolBar(QFrame):
 
         self.settings_btn = QToolButton()
         self.settings_btn.setIcon(icon_settings())
+        self.zoom_combo.update()
         self.settings_btn.setIconSize(QSize(18, 18))
         self.settings_btn.setFixedSize(30, 30)
         self.settings_btn.clicked.connect(self.settings_requested.emit)
@@ -652,6 +653,7 @@ class TopToolBar(QFrame):
         self.fit_width_btn.setIcon(icon_fit_width())
         self.fit_page_btn.setIcon(icon_fit_page())
         self.settings_btn.setIcon(icon_settings())
+        self.zoom_combo.update()
 
         self.style_popover.refresh_theme()
         if self._selected_tb_override is not None:

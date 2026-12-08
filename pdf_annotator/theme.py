@@ -7,8 +7,9 @@ import sys
 from dataclasses import dataclass
 from typing import Dict, Optional, Tuple
 
-from PySide6.QtCore import QSettings
-from PySide6.QtGui import QFont, QFontDatabase
+from PySide6.QtCore import QPointF, QSettings, Qt
+from PySide6.QtGui import QColor, QFont, QFontDatabase, QPainter, QPen
+from PySide6.QtWidgets import QComboBox
 
 THEME_LIGHT = "light"
 THEME_DARK = "dark"
@@ -27,7 +28,10 @@ class ThemePalette:
     accent: str
     accent_hover: str
     accent_text: str
+    accent_tint: str
+    paper_accent: str
     page_border: str
+    page_shadow_ambient: Tuple[int, int, int, int]
     page_shadow_outer: Tuple[int, int, int, int]
     page_shadow_inner: Tuple[int, int, int, int]
     icon_stroke: str
@@ -35,6 +39,7 @@ class ThemePalette:
     swatch_border_active: str
     toolbar_bg: str
     surface_elevated: str
+    chip_bg: str
     text_primary: str
     text_secondary: str
 
@@ -49,7 +54,10 @@ _PALETTES: Dict[str, ThemePalette] = {
         accent="#0066CC",
         accent_hover="#0055B3",
         accent_text="#FFFFFF",
+        accent_tint="#E8F2FF",
+        paper_accent="#0066CC",
         page_border="#D6D9E0",
+        page_shadow_ambient=(15, 23, 42, 7),
         page_shadow_outer=(15, 23, 42, 14),
         page_shadow_inner=(15, 23, 42, 24),
         icon_stroke="#1D1D1F",
@@ -57,6 +65,7 @@ _PALETTES: Dict[str, ThemePalette] = {
         swatch_border_active="#0066CC",
         toolbar_bg="#FBFBFD",
         surface_elevated="#FFFFFF",
+        chip_bg="#ECEEF2",
         text_primary="#1D1D1F",
         text_secondary="#5C5C66",
     ),
@@ -69,7 +78,10 @@ _PALETTES: Dict[str, ThemePalette] = {
         accent="#409CFF",
         accent_hover="#5EACFF",
         accent_text="#0B111A",
+        accent_tint="#1A2B40",
+        paper_accent="#0066CC",
         page_border="#2A2A30",
+        page_shadow_ambient=(0, 0, 0, 55),
         page_shadow_outer=(0, 0, 0, 110),
         page_shadow_inner=(0, 0, 0, 165),
         icon_stroke="#F5F5F7",
@@ -77,6 +89,7 @@ _PALETTES: Dict[str, ThemePalette] = {
         swatch_border_active="#5EACFF",
         toolbar_bg="#1E1E22",
         surface_elevated="#242429",
+        chip_bg="#26262C",
         text_primary="#F5F5F7",
         text_secondary="#A1A1AA",
     ),
@@ -120,6 +133,30 @@ def get_palette(theme: Optional[str] = None) -> ThemePalette:
     return _PALETTES.get(key, _PALETTES[THEME_LIGHT])
 
 
+class ChevronComboBox(QComboBox):
+    """QComboBox with crisp theme-synced vector chevron replacing the native Windows arrow."""
+
+    def paintEvent(self, event) -> None:
+        super().paintEvent(event)
+        pal = get_palette()
+        if not self.isEnabled():
+            color = QColor("#63636E" if is_dark_theme() else "#9CA3AF")
+        elif self.underMouse() or (self.view() is not None and self.view().isVisible()):
+            color = QColor(pal.accent)
+        else:
+            color = QColor(pal.text_secondary)
+
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        pen = QPen(color, 1.6, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
+        p.setPen(pen)
+        cx = float(self.width()) - 12.0
+        cy = float(self.height()) * 0.5
+        p.drawLine(QPointF(cx - 4.0, cy - 2.0), QPointF(cx, cy + 2.2))
+        p.drawLine(QPointF(cx, cy + 2.2), QPointF(cx + 4.0, cy - 2.0))
+        p.end()
+
+
 def configure_app_font(app) -> None:
     """Use Segoe UI Variable Text on Windows 11 when present, falling back cleanly to Segoe UI."""
     if app is None:
@@ -158,6 +195,19 @@ QDialog QLabel, #StylePopover QLabel {
 #SettingsSectionTitle {
     color: #A1A1AA;
     font-size: 12px;
+    font-weight: 600;
+}
+#SettingsBrandTitle {
+    color: #F5F5F7;
+    font-size: 15px;
+    font-weight: 600;
+}
+#VersionPill {
+    background-color: #26262C;
+    color: #A1A1AA;
+    border-radius: 9px;
+    padding: 2px 8px;
+    font-size: 11px;
     font-weight: 600;
 }
 #ThemeCard {
@@ -309,7 +359,7 @@ QPushButton:focus, QToolButton:focus, QComboBox:focus, QLineEdit:focus {
     outline: none;
     border: 1.5px solid #409CFF;
 }
-QLineEdit, QComboBox {
+QLineEdit {
     background-color: #18181C;
     border: 1px solid #34343C;
     border-radius: 7px;
@@ -317,9 +367,23 @@ QLineEdit, QComboBox {
     color: #F5F5F7;
     font-size: 13px;
 }
+QComboBox {
+    background-color: #18181C;
+    border: 1px solid #34343C;
+    border-radius: 7px;
+    padding: 4px 22px 4px 8px;
+    color: #F5F5F7;
+    font-size: 13px;
+}
 QComboBox::drop-down {
     border: none;
     width: 20px;
+    background: transparent;
+}
+QComboBox::down-arrow {
+    image: none;
+    width: 0px;
+    height: 0px;
 }
 QComboBox QAbstractItemView {
     background-color: #242429;
@@ -457,6 +521,19 @@ QDialog QLabel, #StylePopover QLabel {
 #SettingsSectionTitle {
     color: #5C5C66;
     font-size: 12px;
+    font-weight: 600;
+}
+#SettingsBrandTitle {
+    color: #1D1D1F;
+    font-size: 15px;
+    font-weight: 600;
+}
+#VersionPill {
+    background-color: #ECEEF2;
+    color: #5C5C66;
+    border-radius: 9px;
+    padding: 2px 8px;
+    font-size: 11px;
     font-weight: 600;
 }
 #ThemeCard {
@@ -608,7 +685,7 @@ QPushButton:focus, QToolButton:focus, QComboBox:focus, QLineEdit:focus {
     outline: none;
     border: 1.5px solid #0066CC;
 }
-QLineEdit, QComboBox {
+QLineEdit {
     background-color: #FFFFFF;
     border: 1px solid #D5D9E2;
     border-radius: 7px;
@@ -616,9 +693,23 @@ QLineEdit, QComboBox {
     color: #1D1D1F;
     font-size: 13px;
 }
+QComboBox {
+    background-color: #FFFFFF;
+    border: 1px solid #D5D9E2;
+    border-radius: 7px;
+    padding: 4px 22px 4px 8px;
+    color: #1D1D1F;
+    font-size: 13px;
+}
 QComboBox::drop-down {
     border: none;
     width: 20px;
+    background: transparent;
+}
+QComboBox::down-arrow {
+    image: none;
+    width: 0px;
+    height: 0px;
 }
 QComboBox QAbstractItemView {
     background-color: #FFFFFF;
