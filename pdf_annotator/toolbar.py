@@ -37,6 +37,7 @@ from icons import (
     icon_save_as,
     icon_select,
     icon_settings,
+    icon_sidebar,
     icon_text,
     icon_undo,
     icon_zoom_in,
@@ -271,6 +272,7 @@ class TopToolBar(QFrame):
 
     open_requested = Signal()
     save_as_requested = Signal()
+    sidebar_toggled = Signal(bool)
     page_jump_requested = Signal(int)
     zoom_in_requested = Signal()
     zoom_out_requested = Signal()
@@ -302,10 +304,20 @@ class TopToolBar(QFrame):
         layout.setContentsMargins(10, 6, 10, 6)
         layout.setSpacing(4)
 
-        # 1. File open & Save As
+        # 1. Sidebar toggle, File open & Save As
         file_group = QHBoxLayout()
         file_group.setContentsMargins(0, 0, 0, 0)
         file_group.setSpacing(2)
+
+        self.sidebar_btn = QToolButton()
+        self.sidebar_btn.setObjectName("SidebarToggle")
+        self.sidebar_btn.setIcon(icon_sidebar())
+        self.sidebar_btn.setIconSize(QSize(18, 18))
+        self.sidebar_btn.setFixedSize(30, 30)
+        self.sidebar_btn.setCheckable(True)
+        self.sidebar_btn.setEnabled(False)
+        self.sidebar_btn.clicked.connect(self._on_sidebar_btn_clicked)
+        file_group.addWidget(self.sidebar_btn)
 
         self.open_btn = QToolButton()
         self.open_btn.setIcon(icon_open())
@@ -403,7 +415,7 @@ class TopToolBar(QFrame):
         # 4. Zoom controls
         zoom_group = QHBoxLayout()
         zoom_group.setContentsMargins(0, 0, 0, 0)
-        zoom_group.setSpacing(3)
+        zoom_group.setSpacing(2)
 
         self.zoom_out_btn = QToolButton()
         self.zoom_out_btn.setIcon(icon_zoom_out())
@@ -509,6 +521,8 @@ class TopToolBar(QFrame):
     def retranslate_ui(self) -> None:
         self.open_btn.setText(tr("open"))
         self.open_btn.setToolTip(tr("open_tip"))
+        self.sidebar_btn.setToolTip(tr("sidebar_tip"))
+        self.sidebar_btn.setAccessibleName(tr("sidebar_tip"))
         self.save_as_btn.setText(tr("save_as"))
         self.save_as_btn.setToolTip(tr("save_as_tip"))
 
@@ -642,8 +656,33 @@ class TopToolBar(QFrame):
 
         self.style_popover.sync_state(tool, color, width)
 
+    def _update_sidebar_icon(self) -> None:
+        if self.sidebar_btn.isChecked() and self.sidebar_btn.isEnabled():
+            tint = "#5AC8FA" if is_dark_theme() else "#0066CC"
+            self.sidebar_btn.setIcon(icon_sidebar(stroke_color=tint))
+        else:
+            self.sidebar_btn.setIcon(icon_sidebar())
+
+    def _on_sidebar_btn_clicked(self, checked: bool) -> None:
+        self._update_sidebar_icon()
+        self.sidebar_toggled.emit(bool(checked))
+
+    def set_sidebar_checked(self, checked: bool) -> None:
+        self.sidebar_btn.blockSignals(True)
+        self.sidebar_btn.setChecked(bool(checked))
+        self.sidebar_btn.blockSignals(False)
+        self._update_sidebar_icon()
+
+    def set_sidebar_enabled(self, enabled: bool) -> None:
+        self.sidebar_btn.setEnabled(bool(enabled))
+        if not enabled:
+            self.set_sidebar_checked(False)
+        else:
+            self._update_sidebar_icon()
+
     def refresh_theme(self) -> None:
         """Regenerate theme-dependent vector icons, swatches, popover shadow, and status badge styling."""
+        self._update_sidebar_icon()
         self.open_btn.setIcon(icon_open())
         self.save_as_btn.setIcon(icon_save_as())
         self.undo_btn.setIcon(icon_undo())

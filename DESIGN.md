@@ -1,5 +1,5 @@
 # Design System: LitePDF
-**Project ID:** Local Desktop Design System (LitePDF v1.2.2 · PySide6 / Qt6 · Stitch-Ready Specification)
+**Project ID:** Local Desktop Design System (LitePDF v1.2.3 · PySide6 / Qt6 · Stitch-Ready Specification)
 
 > *Note: LitePDF is a native Windows desktop application built with Python 3.10+, PySide6 (Qt6), and PyMuPDF rather than a remote Stitch cloud project. This semantic design system is synthesized directly from LitePDF's live design tokens and serves both as the repository's visual source of truth and as a Stitch-ready specification for generating consistent future screens, dialogs, and companion surfaces.*
 
@@ -26,7 +26,7 @@ Every color token is chosen semantically and verified to meet or exceed WCAG AA 
 ### Light Mode — Archival Studio
 * **Studio Fog Desk (`#EAEBEF`):** Primary recessed canvas backdrop behind PDF pages; provides gentle separation from white paper without harsh contrast.
 * **Porcelain Mist (`#FBFBFD`):** Top toolbar surface; bright and airy so chrome feels weightless above the document.
-* **Soft Alabaster (`#F5F5F7`):** Settings modal dialog backdrop behind grouped white cards.
+* **Soft Alabaster (`#F5F5F7`):** Settings modal dialog backdrop and left Thumbnail Sidebar surface (`#ThumbnailSidebar`), providing subtle tonal separation from the `#EAEBEF` desk and `#FBFBFD` toolbar via a crisp `1px` `#E2E4E9` hairline splitter.
 * **Pure Archival White (`#FFFFFF`):** Elevated surface for PDF paper sheets, grouped Settings cards, active segmented control pills, the Style pill, floating popovers, inputs, dropdown menus, tooltips, and the empty-state welcome card.
 * **Whisper Slate (`#F9FAFB`):** Quiet resting fill for unselected theme preview cards.
 * **Cool Pebble Well (`#ECEEF2`):** Recessed track for the segmented tool switcher, cohesive page-jump capsule, and idle save-status pill.
@@ -37,7 +37,7 @@ Every color token is chosen semantically and verified to meet or exceed WCAG AA 
 * **Disabled Silver (`#9CA3AF`):** Softly recessed label and icon tone for disabled controls.
 * **Studio Cobalt (`#0066CC`):** Primary interactive accent for primary CTA fills, active segmented tool icons/labels, keyboard focus rings, slider progress tracks, active color swatch rings, and selected theme preview borders.
 * **Deepened Cobalt (`#0055B3`):** Hover state for primary cobalt buttons, providing clear tactile feedback.
-* **Sky Tint Wash (`#E8F2FF`):** Airy tinted background for selected popover sub-tools, hovered menu items, and the checked theme preview card.
+* **Sky Tint Wash (`#E8F2FF`) & Active Toggle Rim (`#BFD9F8`):** Airy tinted background for selected popover sub-tools, hovered menu items, the checked theme preview card, active thumbnail card halo, and checked `#SidebarToggle` toolbar button.
 * **Whisper Slate Shadows (`rgba(15, 23, 42, 0.027)` ambient / `rgba(15, 23, 42, 0.055)` outer / `rgba(15, 23, 42, 0.094)` inner):** Three-layer diffused shadows anchoring PDF sheets and the empty-state card to the desk without hard stepped edges.
 
 ### Dark Mode — Midnight Desk
@@ -47,7 +47,7 @@ Every color token is chosen semantically and verified to meet or exceed WCAG AA 
 * **Elevated Charcoal (`#242429`):** Raised surface for Settings grouped cards, the Style pill, Floating Style Popover, dropdown menus, and tooltips.
 * **Raised Pewter (`#2E2E36`):** Elevated fill for the active segmented control pill and idle save-status badge.
 * **Button Graphite (`#2A2A32`) & Hover Slate (`#34343E`):** Resting and hover fills for standard push buttons.
-* **Input Obsidian (`#18181C`):** Recessed surface for text inputs and combo boxes.
+* **Input Obsidian (`#18181C`):** Recessed surface for text inputs, combo boxes, and the dark Thumbnail Sidebar (`#ThumbnailSidebar`, separated from `#141416` desk by a `1px` `#2E2E34` hairline splitter).
 * **Resting Card Charcoal (`#1C1C20`) & Keycap Chip Charcoal (`#26262C`):** Quiet fills for unselected theme preview cards and recessed shortcut/version pills (`#VersionPill`, empty-state `Ctrl+O · .pdf` chip).
 * **Charcoal Hairlines (`#2E2E34`, `#2A2A30`, `#32323A`, `#34343C`, `#36363E`, `#3A3A44`, `#3E3E48`, `#484852`):** Layered `1px` neutral dark dividers that define component boundaries without harsh white lines.
 * **Crisp Snow (`#F5F5F7`):** Primary typography, empty-state heading, and dark-mode vector icon strokes.
@@ -56,7 +56,7 @@ Every color token is chosen semantically and verified to meet or exceed WCAG AA 
 * **Luminous Sky Cobalt (`#409CFF`) & Brightened Sky Hover (`#5EACFF`):** High-visibility dark-mode accent for primary CTA fills, focus rings, slider tracks, and checked theme preview card borders.
 * **Deep Obsidian Ink (`#0B111A`):** High-contrast dark ink placed directly atop Luminous Sky Cobalt (`#409CFF`) primary buttons and active menu selections—deliberately chosen over white text to achieve a `6.69:1` WCAG AA contrast ratio.
 * **Electric Ice Cyan (`#5AC8FA`):** Crisp luminous tint for active tool icons and labels inside dark segmented controls and popover sub-tools.
-* **Midnight Blue Wash (`#1A2B40`):** Subtle deep-blue selection surface for checked theme preview cards and active popover sub-tool tiles.
+* **Midnight Blue Wash (`#1A2B40`) & Active Toggle Rim (`#2E4B70`):** Subtle deep-blue selection surface for checked theme preview cards, active popover sub-tool tiles, active thumbnail card halo, and checked `#SidebarToggle` toolbar button.
 * **Pure Archival Paper (`#FFFFFF`, invariant) & On-Paper Accent (`#0066CC`, invariant):** PDF sheets remain untouched pure white in Dark Mode, grounded by 3-layer neutral shadows (`rgba(0, 0, 0, 0.216)` ambient / `rgba(0, 0, 0, 0.43)` outer / `rgba(0, 0, 0, 0.65)` inner). Interactive selection chrome resting directly on white paper (`InlineTextEditor` border, selected textbox dashed outline, resize handles) intentionally retains Studio Cobalt (`#0066CC`, `5.73:1` WCAG AA contrast on white) across both themes.
 
 ### Semantic Save-Status Badge Palette
@@ -114,7 +114,8 @@ Typography prioritizes crisp Windows DirectWrite rendering, clean scannability a
   * **Dropdowns & Combo Boxes (`ChevronComboBox`):** Subtly rounded corners (`7px`), `30px` height in the toolbar (`72px` wide for Zoom presets, `22px` right padding), suppressing the native Windows arrow in favor of a crisp `1.6px` round-cap theme-synced vector chevron that shifts to the active accent color on hover or open. Opens gently rounded floating menus (`8px` radius, `4px` inner padding) with softly rounded (`5px`) highlighted rows.
   * **Inline IME Textbox Editor (`InlineTextEditor`):** Translucent archival-white overlay (`rgba(255, 255, 255, 235)`) framed by a crisp `1.5px` Studio Cobalt (`#0066CC`) border with micro-rounded corners (`3px`), auto-expanding vertically as wrapped text grows. When committed and selected, it displays a `1.25px` dashed `#0066CC` outline with two circular white resize handles (`5.5px` radius, `1.5px` `#0066CC` stroke) on the left and right edges.
 * **Toolbar & Segmented Controls:**
-  * **Single-Row Top Toolbar (`#TopToolBar`):** Compact `52px`-tall chrome strip anchored by a `1px` bottom hairline. Vertical hairline dividers (`1 × 20px`) cleanly separate six functional zones: File (`Open`, `Save As`), History (`Undo`, `Redo`), Mode & Style (`ToolSegmentedControl` + `StyleButton`), Zoom (`Out`, `Preset`, `In`, `Fit Width`, `Fit Page`), Page Navigation (`PagePill`), and trailing Status + Settings (`SaveBadge`, `Settings` gear).
+  * **Single-Row Top Toolbar (`#TopToolBar`):** Compact `52px`-tall chrome strip anchored by a `1px` bottom hairline. Vertical hairline dividers (`1 × 20px`) cleanly separate six functional zones: Sidebar Toggle & File (`Sidebar`, `Open`, `Save As`), History (`Undo`, `Redo`), Mode & Style (`ToolSegmentedControl` + `StyleButton`), Zoom (`Out`, `Preset`, `In`, `Fit Width`, `Fit Page`), Page Navigation (`PagePill`), and trailing Status + Settings (`SaveBadge`, `Settings` gear).
+  * **Multi-Page Thumbnail Sidebar (`#ThumbnailSidebar` & `QSplitter#MainSplitter`):** Resizable left pane (`168px`–`580px`, default `212px`, separated by a `1px` hairline splitter that tints to accent on hover) featuring a `34px`-tall `#SidebarHeader` (`Pages` title + `#SidebarCountPill`) above a virtualized responsive grid (`ThumbnailGridView`). Narrow widths display a clean single column; dragging wider fluidly reflows into 2–3+ columns. Each thumbnail renders a pure-white (`#FFFFFF`) mini sheet on 2-layer diffused shadows with live scaled vector annotations (`Highlight`, `Ink`, `FreeText`), a `2.5px` accent ring + accent page-number pill (`9.5px` radius) for the active page, and a `2.5px` accent insertion line with round end-dots during drag-to-reorder.
   * **Segmented Mode Switcher (`#ToolSegmentedControl`):** Recessed `32px`-tall pill track (`9px` corners, `3px` inner padding) enclosing three mutually exclusive `26px`-tall buttons (`Select`, `Text`, `Draw ▾`). The active segment elevates onto a bright contrasting surface (`#FFFFFF` Light / `#2E2E36` Dark) with `7px` corners, hairline border, Semi-Bold label, and accent-tinted icon (`#0066CC` Light / `#5AC8FA` Dark).
 * **Status Badges, Sliders & Overlay Scrollbars:**
   * **Save Status Capsule (`#SaveBadge`):** Borderless pill-shaped badge (`26px` tall, `11px` radius, `4px × 10px` padding) with a leading dot (`● `) that shifts smoothly across Idle, Saving, Saved, and clickable Error states.

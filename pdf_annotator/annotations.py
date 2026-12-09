@@ -173,6 +173,97 @@ class AnnotationStore:
             result.extend(self._by_page[page_idx])
         return result
 
+    def _rebuild_by_page(self) -> None:
+        rebuilt: Dict[int, List[AnnotationBase]] = {}
+        for page_idx in sorted(self._by_page.keys()):
+            for annot in self._by_page[page_idx]:
+                rebuilt.setdefault(annot.page_idx, []).append(annot)
+        self._by_page = rebuilt
+
+    def move_page(self, from_idx: int, to_idx: int) -> None:
+        """Remap page_idx across all stored annotations when a page moves from_idx -> to_idx."""
+        if from_idx == to_idx:
+            return
+        for annot in self._by_id.values():
+            p = annot.page_idx
+            if p == from_idx:
+                annot.page_idx = to_idx
+            elif from_idx < to_idx and from_idx < p <= to_idx:
+                annot.page_idx = p - 1
+            elif to_idx < from_idx and to_idx <= p < from_idx:
+                annot.page_idx = p + 1
+        self._rebuild_by_page()
+
+    def remove_page(self, page_idx: int) -> List[AnnotationBase]:
+        """Remove all annotations on page_idx (returning clones) and shift subsequent pages down."""
+        removed = [a.clone() for a in self._by_page.pop(page_idx, [])]
+        for a in removed:
+            self._by_id.pop(a.id, None)
+        for annot in self._by_id.values():
+            if annot.page_idx > page_idx:
+                annot.page_idx -= 1
+        self._rebuild_by_page()
+        return removed
+
+    def insert_page(self, page_idx: int, annots: Sequence[AnnotationBase]) -> None:
+        """Shift pages >= page_idx up by 1 and restore cloned annotations onto page_idx."""
+        for annot in self._by_id.values():
+            if annot.page_idx >= page_idx:
+                annot.page_idx += 1
+        self._rebuild_by_page()
+        for item in annots:
+            cloned = item.clone()
+            cloned.page_idx = page_idx
+            self.add(cloned)
+
+    def replace_page_annotations(
+        self, page_idx: int, annots: Sequence[AnnotationBase]
+    ) -> List[AnnotationBase]:
+        """Replace all annotations on page_idx and return clones of the previous annotations."""
+        previous = [a.clone() for a in self._by_page.pop(page_idx, [])]
+        for a in previous:
+            self._by_id.pop(a.id, None)
+        for item in annots:
+            cloned = item.clone()
+            cloned.page_idx = page_idx
+            self.add(cloned)
+        return previous
+
+
+def rotate_annotation_90(
+    annot: AnnotationBase, old_w: float, old_h: float, delta_deg: int
+) -> AnnotationBase:
+    """Transform a 72 DPI annotation by +90 (CW) or -90 (CCW) degrees on an (old_w, old_h) page."""
+    norm = delta_deg % 360
+    if norm not in (90, 270):
+        return annot.clone()
+
+    cw = norm == 90
+    new_w, new_h = float(old_h), float(old_w)
+
+    def xform(x: float, y: float) -> Tuple[float, float]:
+        if cw:
+            return (float(old_h) - y, x)
+        return (y, float(old_w) - x)
+
+    out = annot.clone()
+    if isinstance(out, InkAnnotation):
+        out.points = [xform(px, py) for px, py in out.points]
+    elif isinstance(out, HighlightAnnotation):
+        new_quads: List[Tuple[float, float, float, float]] = []
+        for x0, y0, x1, y1 in out.quads:
+            ax, ay = xform(x0, y0)
+            bx, by = xform(x1, y1)
+            new_quads.append((min(ax, bx), min(ay, by), max(ax, bx), max(ay, by)))
+        out.quads = new_quads
+    elif isinstance(out, FreeTextAnnotation):
+        cx = out.x + out.width * 0.5
+        cy = out.y + out.height * 0.5
+        ncx, ncy = xform(cx, cy)
+        out.x = max(0.0, min(max(0.0, new_w - out.width), ncx - out.width * 0.5))
+        out.y = max(0.0, min(max(0.0, new_h - out.height), ncy - out.height * 0.5))
+    return out
+
 
 # ----------------------------------------------------------------------
 # Geometry, Smoothing, Text-Height Measurement & Smart Highlight Helpers

@@ -71,14 +71,14 @@ echo [5/5] Compiling Windows Setup Installer...
 if not exist "installer_output" mkdir "installer_output"
 "%ISCC_CMD%" "installer\LitePDF_Setup.iss"
 if errorlevel 1 goto :FAIL_ISCC
-if not exist "installer_output\LitePDF_Setup_1.2.2.exe" goto :FAIL_ISCC
+if not exist "installer_output\LitePDF_Setup_1.2.3.exe" goto :FAIL_ISCC
 
 echo.
 echo ========================================================
 echo [SUCCESS] Installer created at:
-echo   %CD%\installer_output\LitePDF_Setup_1.2.2.exe
+echo   %CD%\installer_output\LitePDF_Setup_1.2.3.exe
 echo ========================================================
-explorer /select,"%CD%\installer_output\LitePDF_Setup_1.2.2.exe"
+explorer /select,"%CD%\installer_output\LitePDF_Setup_1.2.3.exe"
 pause
 exit /b 0
 
@@ -110,6 +110,6 @@ pause
 exit /b 1
 
 :FAIL_ISCC
-echo [ERROR] Inno Setup failed to compile installer_output\LitePDF_Setup_1.2.2.exe.
+echo [ERROR] Inno Setup failed to compile installer_output\LitePDF_Setup_1.2.3.exe.
 pause
 exit /b 1

@@ -21,6 +21,7 @@ Always preserve these core architectural invariants when modifying or extending 
 | `commands.py` | Global `UndoManager` (`Ctrl+Z` / `Ctrl+Y`) including atomic `BatchRemoveAnnotationsCommand` for eraser swipes. |
 | `persistence.py` | `PdfAnnotationSerializer` (native `/Annots` + `lpdf:` metadata in `/Subject`) and `AutoSaveManager` (1.5s debounce, `save_now`, `save_as`). |
 | `canvas_view.py` | `PdfCanvasView(QAbstractScrollArea)` & `InlineTextEditor(QTextEdit)` (IME-friendly). Handles continuous scroll, cursor-centered `Ctrl+Wheel` zoom, `Space+Drag` / Middle-drag pan, default-mode char text selection & `Ctrl+C`/right-click Copy, draggable/resizable textboxes, live style updates, ink drawing, highlight, and vector eraser. |
+| `thumbnail_sidebar.py` | Resizable, virtualized multi-page thumbnail sidebar (`ThumbnailSidebar` & `ThumbnailGridView`) with responsive 1-to-N column grid reflow, live vector annotation overlays, drag-to-reorder insertion bar, and right-click rotate/delete menu. |
 | `toolbar.py` | Minimalist single-row toolbar (`Open`, `Save As`, Undo/Redo, `Select`, `Text`, unified `Draw ▾` menu containing `Pen / Marker / Highlight / Eraser`, `Style ▾`, zoom controls, page jump, save status badge, `Settings` gear) with live `retranslate_ui()` and `refresh_theme()`. |
 | `theme.py` | Light & Dark theme palettes, QSS stylesheet builder, `QSettings` persistence (`ui/theme`), and Windows 10/11 DWM titlebar dark mode support. |
 | `icons.py` | 2x HiDPI programmatic vector line-art icons synced with active theme stroke colors (no external icon font dependency). |
@@ -44,7 +45,7 @@ cd pdf_annotator
 pip install -r requirements.txt
 python main.py sample_bilingual.pdf
 
-# Build standalone EXE + Windows Setup Installer (outputs installer_output\LitePDF_Setup_1.2.2.exe)
+# Build standalone EXE + Windows Setup Installer (outputs installer_output\LitePDF_Setup_1.2.3.exe)
 .\build_installer.bat
 
 # Quick headless smoke check (optional)

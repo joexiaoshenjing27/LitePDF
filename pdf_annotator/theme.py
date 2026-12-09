@@ -38,6 +38,8 @@ class ThemePalette:
     swatch_border: str
     swatch_border_active: str
     toolbar_bg: str
+    sidebar_bg: str
+    sidebar_border: str
     surface_elevated: str
     chip_bg: str
     text_primary: str
@@ -64,6 +66,8 @@ _PALETTES: Dict[str, ThemePalette] = {
         swatch_border="#CBD5E1",
         swatch_border_active="#0066CC",
         toolbar_bg="#FBFBFD",
+        sidebar_bg="#F5F5F7",
+        sidebar_border="#E2E4E9",
         surface_elevated="#FFFFFF",
         chip_bg="#ECEEF2",
         text_primary="#1D1D1F",
@@ -88,6 +92,8 @@ _PALETTES: Dict[str, ThemePalette] = {
         swatch_border="#484852",
         swatch_border_active="#5EACFF",
         toolbar_bg="#1E1E22",
+        sidebar_bg="#18181C",
+        sidebar_border="#2E2E34",
         surface_elevated="#242429",
         chip_bg="#26262C",
         text_primary="#F5F5F7",
@@ -230,6 +236,38 @@ QDialog QLabel, #StylePopover QLabel {
 #TopToolBar {
     background-color: #1E1E22;
     border-bottom: 1px solid #2E2E34;
+}
+#ThumbnailSidebar {
+    background-color: #18181C;
+    border-right: 1px solid #2E2E34;
+}
+#SidebarHeader {
+    background-color: #18181C;
+    border-bottom: 1px solid #2A2A30;
+}
+#SidebarTitle {
+    color: #A1A1AA;
+    font-size: 12px;
+    font-weight: 600;
+}
+#SidebarCountPill {
+    background-color: #26262C;
+    color: #A1A1AA;
+    border-radius: 8px;
+    padding: 1px 7px;
+    font-size: 11px;
+    font-weight: 600;
+}
+QSplitter#MainSplitter::handle {
+    background-color: #2E2E34;
+    width: 1px;
+}
+QSplitter#MainSplitter::handle:hover {
+    background-color: #409CFF;
+}
+#TopToolBar QToolButton#SidebarToggle:checked {
+    background-color: #1A2B40;
+    border: 1px solid #2E4B70;
 }
 #StylePopover {
     background-color: #242429;
@@ -556,6 +594,38 @@ QDialog QLabel, #StylePopover QLabel {
 #TopToolBar {
     background-color: #FBFBFD;
     border-bottom: 1px solid #E2E4E9;
+}
+#ThumbnailSidebar {
+    background-color: #F5F5F7;
+    border-right: 1px solid #E2E4E9;
+}
+#SidebarHeader {
+    background-color: #F5F5F7;
+    border-bottom: 1px solid #E2E4E9;
+}
+#SidebarTitle {
+    color: #5C5C66;
+    font-size: 12px;
+    font-weight: 600;
+}
+#SidebarCountPill {
+    background-color: #ECEEF2;
+    color: #5C5C66;
+    border-radius: 8px;
+    padding: 1px 7px;
+    font-size: 11px;
+    font-weight: 600;
+}
+QSplitter#MainSplitter::handle {
+    background-color: #E2E4E9;
+    width: 1px;
+}
+QSplitter#MainSplitter::handle:hover {
+    background-color: #0066CC;
+}
+#TopToolBar QToolButton#SidebarToggle:checked {
+    background-color: #E8F2FF;
+    border: 1px solid #BFD9F8;
 }
 #StylePopover {
     background-color: #FFFFFF;

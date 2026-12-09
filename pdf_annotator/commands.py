@@ -5,7 +5,8 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from typing import Callable, List, Optional
 
-from annotations import AnnotationBase, AnnotationStore
+from annotations import AnnotationBase, AnnotationStore, rotate_annotation_90
+from pdf_engine import PdfDocumentEngine
 
 
 class Command(ABC):
@@ -76,6 +77,103 @@ class ModifyAnnotationCommand(Command):
 
     def undo(self) -> None:
         self._store.replace(self._before.clone())
+
+
+class MovePageCommand(Command):
+    """Undoable page reordering that keeps PDF pages and AnnotationStore indices synchronized."""
+
+    def __init__(
+        self,
+        engine: PdfDocumentEngine,
+        store: AnnotationStore,
+        from_idx: int,
+        to_final_idx: int,
+        on_structure_changed: Callable[[int], None],
+    ) -> None:
+        self._engine = engine
+        self._store = store
+        self._from_idx = int(from_idx)
+        self._to_final_idx = int(to_final_idx)
+        self._on_changed = on_structure_changed
+
+    def execute(self) -> None:
+        self._engine.move_page(self._from_idx, self._to_final_idx)
+        self._store.move_page(self._from_idx, self._to_final_idx)
+        self._on_changed(self._to_final_idx)
+
+    def undo(self) -> None:
+        self._engine.move_page(self._to_final_idx, self._from_idx)
+        self._store.move_page(self._to_final_idx, self._from_idx)
+        self._on_changed(self._from_idx)
+
+
+class RotatePageCommand(Command):
+    """Undoable 90-degree page rotation that transforms 72 DPI annotations in lockstep."""
+
+    def __init__(
+        self,
+        engine: PdfDocumentEngine,
+        store: AnnotationStore,
+        page_idx: int,
+        delta_deg: int,
+        on_structure_changed: Callable[[int], None],
+    ) -> None:
+        self._engine = engine
+        self._store = store
+        self._page_idx = int(page_idx)
+        self._delta_deg = 90 if (delta_deg % 360) == 90 else -90
+        self._on_changed = on_structure_changed
+        self._before_annots: Optional[List[AnnotationBase]] = None
+
+    def execute(self) -> None:
+        if self._before_annots is None:
+            self._before_annots = [
+                a.clone() for a in self._store.get_page_annotations(self._page_idx)
+            ]
+        old_w, old_h = self._engine.rotate_page(self._page_idx, self._delta_deg)
+        rotated = [
+            rotate_annotation_90(a, old_w, old_h, self._delta_deg)
+            for a in self._before_annots
+        ]
+        self._store.replace_page_annotations(self._page_idx, rotated)
+        self._on_changed(self._page_idx)
+
+    def undo(self) -> None:
+        self._engine.rotate_page(self._page_idx, -self._delta_deg)
+        if self._before_annots is not None:
+            self._store.replace_page_annotations(self._page_idx, self._before_annots)
+        self._on_changed(self._page_idx)
+
+
+class DeletePageCommand(Command):
+    """Undoable page deletion preserving both single-page PDF bytes and page annotations."""
+
+    def __init__(
+        self,
+        engine: PdfDocumentEngine,
+        store: AnnotationStore,
+        page_idx: int,
+        on_structure_changed: Callable[[int], None],
+    ) -> None:
+        self._engine = engine
+        self._store = store
+        self._page_idx = int(page_idx)
+        self._on_changed = on_structure_changed
+        self._page_bytes: Optional[bytes] = None
+        self._removed_annots: List[AnnotationBase] = []
+
+    def execute(self) -> None:
+        self._page_bytes = self._engine.delete_page(self._page_idx)
+        self._removed_annots = self._store.remove_page(self._page_idx)
+        focus_idx = max(0, min(self._page_idx, self._engine.page_count - 1))
+        self._on_changed(focus_idx)
+
+    def undo(self) -> None:
+        if self._page_bytes is None:
+            return
+        self._engine.insert_page_bytes(self._page_idx, self._page_bytes)
+        self._store.insert_page(self._page_idx, self._removed_annots)
+        self._on_changed(self._page_idx)
 
 
 class UndoManager:

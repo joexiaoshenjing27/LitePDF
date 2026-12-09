@@ -51,13 +51,13 @@ jobs:
           generate_release_notes: true
           body: |
             ### Recommended Download (Windows 10 / 11)
-            - **`LitePDF_Setup_1.2.2.exe` (Windows Installer — Recommended)**: Creates Start Menu & Desktop shortcuts, registers `.pdf` Open With / Default App integration, includes a clean uninstaller, and **automatically upgrades existing installations in place while preserving language & theme preferences**.
+            - **`LitePDF_Setup_1.2.3.exe` (Windows Installer — Recommended)**: Creates Start Menu & Desktop shortcuts, registers `.pdf` Open With / Default App integration, includes a clean uninstaller, and **automatically upgrades existing installations in place while preserving language & theme preferences**.
             - **`LitePDF.exe` (Portable Standalone)**: Zero-install executable; double-click to run anywhere.
 
-            ### Highlights in v1.2.2
-            - Live drag-and-drop `.pdf` visual feedback overlay (dashed accent drop zone over open documents and highlighted empty-state card, localized in all 11 languages).
-            - Upgraded 3-layer diffused page & card shadows and custom theme-synced vector dropdown chevrons (`ChevronComboBox`) for zoom and language selectors.
-            - Unified on-paper selection/editor/handle chrome to Studio Cobalt (`#0066CC`), added a brand identity & version header to Settings, refined the empty-state card with a `Ctrl+O · .pdf` pill, and added `DESIGN.md`.
+            ### Highlights in v1.2.3
+            - **Multi-Page Thumbnail Sidebar (`Ctrl+B`)**: Resizable left sidebar (`QSplitter`) that opens in a clean single column (~`212px`) and fluidly reflows into a multi-column thumbnail grid when dragged wider, with smart default visibility (auto-opens for multi-page PDFs) and `QSettings` persistence.
+            - **Live Annotation Previews & Dedicated Thumbnail LRU Cache**: Virtualized viewport-only rendering with an isolated thumbnail LRU cache so large PDFs stay instant while displaying live highlights, ink strokes, and text boxes on every mini sheet.
+            - **Undoable Page Management**: Drag thumbnails directly to reorder pages, or right-click to rotate ±90° (automatically transforming 72 DPI annotations) and delete pages (with confirmation and ≥1 page guard)—all integrated with global `Ctrl+Z` / `Ctrl+Y` undo/redo and 1.5s atomic auto-save.
           files: |
             pdf_annotator/installer_output/LitePDF_Setup_*.exe
             pdf_annotator/dist/LitePDF.exe

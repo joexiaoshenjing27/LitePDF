@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 from typing import Optional
 
-from PySide6.QtCore import QRectF, Qt
+from PySide6.QtCore import QRectF, QSettings, Qt
 from PySide6.QtGui import (
     QCloseEvent,
     QColor,
@@ -38,6 +38,7 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QMessageBox,
     QPushButton,
+    QSplitter,
     QTextEdit,
     QVBoxLayout,
     QWidget,
@@ -45,7 +46,7 @@ from PySide6.QtWidgets import (
 
 from annotations import AnnotationStore, ToolSettings, ToolType
 from canvas_view import PdfCanvasView
-from commands import UndoManager
+from commands import DeletePageCommand, MovePageCommand, RotatePageCommand, UndoManager
 from i18n import SUPPORTED_LANGUAGES, get_language, set_language, tr
 from pdf_engine import PdfDocumentEngine
 from persistence import AutoSaveManager, PdfAnnotationSerializer
@@ -61,12 +62,13 @@ from theme import (
     is_dark_theme,
     set_theme,
 )
+from thumbnail_sidebar import ThumbnailSidebar
 from toolbar import TopToolBar
 
 try:
     from __init__ import __version__ as APP_VERSION
 except Exception:
-    APP_VERSION = "1.2.2"
+    APP_VERSION = "1.2.3"
 
 
 def _get_resource_path(rel_path: str) -> Path:
@@ -336,16 +338,28 @@ class MainWindow(QMainWindow):
         self.auto_save = AutoSaveManager(self.engine, self.store, parent=self)
 
         self.toolbar = TopToolBar(self)
+        self.sidebar = ThumbnailSidebar(self.engine, self.store, self)
+        self.sidebar.hide()
         self.canvas = PdfCanvasView(
             self.engine, self.store, self.undo_manager, self.tool_settings, self
         )
+
+        self.splitter = QSplitter(Qt.Orientation.Horizontal, self)
+        self.splitter.setObjectName("MainSplitter")
+        self.splitter.setHandleWidth(1)
+        self.splitter.setChildrenCollapsible(False)
+        self.splitter.addWidget(self.sidebar)
+        self.splitter.addWidget(self.canvas)
+        self.splitter.setStretchFactor(0, 0)
+        self.splitter.setStretchFactor(1, 1)
+        self.splitter.splitterMoved.connect(self._on_splitter_moved)
 
         container = QWidget(self)
         vbox = QVBoxLayout(container)
         vbox.setContentsMargins(0, 0, 0, 0)
         vbox.setSpacing(0)
         vbox.addWidget(self.toolbar)
-        vbox.addWidget(self.canvas, stretch=1)
+        vbox.addWidget(self.splitter, stretch=1)
         self.setCentralWidget(container)
 
         self._connect_signals()
@@ -358,6 +372,7 @@ class MainWindow(QMainWindow):
     def _connect_signals(self) -> None:
         self.toolbar.open_requested.connect(self._open_file_dialog)
         self.toolbar.save_as_requested.connect(self._save_as_dialog)
+        self.toolbar.sidebar_toggled.connect(self._on_sidebar_toggled)
         self.toolbar.page_jump_requested.connect(self.canvas.go_to_page)
         self.toolbar.zoom_in_requested.connect(self.canvas.zoom_in)
         self.toolbar.zoom_out_requested.connect(self.canvas.zoom_out)
@@ -374,10 +389,15 @@ class MainWindow(QMainWindow):
         self.toolbar.settings_requested.connect(self._open_settings_dialog)
 
         self.canvas.zoom_changed.connect(self.toolbar.set_zoom_display)
-        self.canvas.current_page_changed.connect(self.toolbar.set_page_info)
-        self.canvas.annotations_modified.connect(self.auto_save.mark_dirty)
+        self.canvas.current_page_changed.connect(self._on_current_page_changed)
+        self.canvas.annotations_modified.connect(self._on_annotations_modified)
         self.canvas.textbox_selection_changed.connect(self._on_textbox_selection_changed)
         self.canvas.open_requested.connect(self._open_file_dialog)
+
+        self.sidebar.page_clicked.connect(self.canvas.go_to_page)
+        self.sidebar.page_move_requested.connect(self._on_page_move_requested)
+        self.sidebar.page_rotate_requested.connect(self._on_page_rotate_requested)
+        self.sidebar.page_delete_requested.connect(self._on_page_delete_requested)
 
         self.auto_save.status_changed.connect(self.toolbar.set_save_status)
         self.undo_manager.add_listener(self._sync_undo_redo_ui)
@@ -393,6 +413,7 @@ class MainWindow(QMainWindow):
         QShortcut(QKeySequence("Ctrl+Z"), self, activated=self._do_undo)
         QShortcut(QKeySequence("Ctrl+Y"), self, activated=self._do_redo)
         QShortcut(QKeySequence("Ctrl+C"), self, activated=self._do_copy)
+        QShortcut(QKeySequence("Ctrl+B"), self, activated=self._toggle_sidebar_shortcut)
 
         QShortcut(QKeySequence("V"), self, activated=lambda: self._tool_shortcut(ToolType.SELECT))
         QShortcut(QKeySequence("T"), self, activated=lambda: self._tool_shortcut(ToolType.TEXT))
@@ -419,6 +440,7 @@ class MainWindow(QMainWindow):
             app.setStyleSheet(build_app_stylesheet())
         apply_window_titlebar_theme(self, is_dark_theme())
         self.toolbar.refresh_theme()
+        self.sidebar.refresh_theme()
         self.canvas.viewport().update()
 
     def retranslate_ui(self) -> None:
@@ -427,6 +449,7 @@ class MainWindow(QMainWindow):
         else:
             self.setWindowTitle(tr("app_title"))
         self.toolbar.retranslate_ui()
+        self.sidebar.retranslate_ui()
         self.canvas.viewport().update()
 
     def _is_typing_in_input(self) -> bool:
@@ -504,6 +527,7 @@ class MainWindow(QMainWindow):
             return
         if self.undo_manager.undo():
             self.canvas.annotations_modified.emit()
+            self.sidebar.refresh_annotations()
             self.canvas.viewport().update()
 
     def _do_redo(self) -> None:
@@ -511,7 +535,122 @@ class MainWindow(QMainWindow):
             return
         if self.undo_manager.redo():
             self.canvas.annotations_modified.emit()
+            self.sidebar.refresh_annotations()
             self.canvas.viewport().update()
+
+    # ------------------------------------------------------------------
+    # Thumbnail Sidebar Visibility, Persistence & Page Management
+    # ------------------------------------------------------------------
+    @staticmethod
+    def _ui_settings() -> QSettings:
+        return QSettings("LitePDF", "LitePDF")
+
+    def _saved_sidebar_width(self) -> int:
+        try:
+            w = int(self._ui_settings().value("ui/sidebar_width", 212))
+        except Exception:
+            w = 212
+        return max(168, min(560, w))
+
+    def _apply_sidebar_visibility(self, visible: bool) -> None:
+        if not self.engine.is_open:
+            visible = False
+        self.sidebar.setVisible(visible)
+        self.toolbar.set_sidebar_checked(visible)
+        if visible:
+            w = self._saved_sidebar_width()
+            total = max(self.width(), w + 400)
+            self.splitter.setSizes([w, max(300, total - w)])
+            self.sidebar.set_current_page(self.canvas.current_page_index, ensure_visible=True)
+
+    def _on_sidebar_toggled(self, checked: bool) -> None:
+        if not self.engine.is_open:
+            self.toolbar.set_sidebar_checked(False)
+            return
+        s = self._ui_settings()
+        s.setValue("ui/sidebar_visible", "true" if checked else "false")
+        s.sync()
+        self._apply_sidebar_visibility(checked)
+
+    def _toggle_sidebar_shortcut(self) -> None:
+        if not self.engine.is_open or self._is_typing_in_input():
+            return
+        self._on_sidebar_toggled(not self.sidebar.isVisible())
+
+    def _on_splitter_moved(self, _pos: int, _index: int) -> None:
+        if self.sidebar.isVisible():
+            w = max(168, min(560, int(self.sidebar.width())))
+            s = self._ui_settings()
+            s.setValue("ui/sidebar_width", w)
+            s.sync()
+
+    def _on_current_page_changed(self, cur_1based: int, total: int) -> None:
+        self.toolbar.set_page_info(cur_1based, total)
+        if cur_1based > 0:
+            self.sidebar.set_current_page(cur_1based - 1, ensure_visible=True)
+
+    def _on_annotations_modified(self) -> None:
+        self.auto_save.mark_dirty()
+        self.sidebar.refresh_annotations()
+
+    def _on_page_structure_changed(self, focus_page_idx: int) -> None:
+        self.canvas.commit_text_editing()
+        self.canvas.clear_text_selection()
+        self.canvas.reload_document()
+        if 0 <= focus_page_idx < self.engine.page_count:
+            self.canvas.go_to_page(focus_page_idx)
+        self.sidebar.reload_document()
+        if 0 <= focus_page_idx < self.engine.page_count:
+            self.sidebar.set_current_page(focus_page_idx, ensure_visible=True)
+            self.toolbar.set_page_info(focus_page_idx + 1, self.engine.page_count)
+        self.auto_save.mark_dirty()
+
+    def _on_page_move_requested(self, from_idx: int, to_final_idx: int) -> None:
+        if not self.engine.is_open or from_idx == to_final_idx:
+            return
+        self.canvas.commit_text_editing()
+        cmd = MovePageCommand(
+            self.engine,
+            self.store,
+            from_idx,
+            to_final_idx,
+            self._on_page_structure_changed,
+        )
+        self.undo_manager.push_and_execute(cmd)
+
+    def _on_page_rotate_requested(self, page_idx: int, delta_deg: int) -> None:
+        if not self.engine.is_open:
+            return
+        self.canvas.commit_text_editing()
+        cmd = RotatePageCommand(
+            self.engine,
+            self.store,
+            page_idx,
+            delta_deg,
+            self._on_page_structure_changed,
+        )
+        self.undo_manager.push_and_execute(cmd)
+
+    def _on_page_delete_requested(self, page_idx: int) -> None:
+        if not self.engine.is_open or self.engine.page_count <= 1:
+            return
+        self.canvas.commit_text_editing()
+        ans = QMessageBox.question(
+            self,
+            tr("page_delete_confirm_title"),
+            tr("page_delete_confirm_body", page=page_idx + 1),
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if ans != QMessageBox.StandardButton.Yes:
+            return
+        cmd = DeletePageCommand(
+            self.engine,
+            self.store,
+            page_idx,
+            self._on_page_structure_changed,
+        )
+        self.undo_manager.push_and_execute(cmd)
 
     def _sync_undo_redo_ui(self) -> None:
         self.toolbar.set_undo_redo_state(
@@ -576,6 +715,14 @@ class MainWindow(QMainWindow):
             PdfAnnotationSerializer.load_from_document(self.engine.doc, self.store)
         self.setWindowTitle(f"{Path(path).name} — LitePDF")
         self.canvas.reload_document()
+        self.sidebar.reload_document()
+        self.toolbar.set_sidebar_enabled(True)
+        saved_vis = self._ui_settings().value("ui/sidebar_visible", None)
+        if saved_vis is None:
+            show_sidebar = self.engine.page_count > 1
+        else:
+            show_sidebar = str(saved_vis).lower() in ("1", "true", "yes")
+        self._apply_sidebar_visibility(show_sidebar)
         self.auto_save.reset_for_opened_document()
 
     def keyPressEvent(self, event) -> None:

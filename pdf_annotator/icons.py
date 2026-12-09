@@ -340,3 +340,17 @@ def icon_settings() -> QIcon:
             p.drawLine(QPointF(x1, y1), QPointF(x2, y2))
 
     return _make_icon(draw)
+
+
+def icon_sidebar(stroke_color: Optional[str] = None) -> QIcon:
+    """Apple-HIG minimalist left-sidebar toggle icon on a 24x24 virtual grid."""
+    def draw(p: QPainter) -> None:
+        p.setPen(_pen(QColor(stroke_color) if stroke_color else None))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawRoundedRect(QRectF(3.5, 4.5, 17.0, 15.0), 2.5, 2.5)
+        p.drawLine(QPointF(9.5, 4.5), QPointF(9.5, 19.5))
+        p.drawLine(QPointF(5.7, 8.8), QPointF(7.3, 8.8))
+        p.drawLine(QPointF(5.7, 12.0), QPointF(7.3, 12.0))
+        p.drawLine(QPointF(5.7, 15.2), QPointF(7.3, 15.2))
+
+    return _make_icon(draw)

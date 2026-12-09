@@ -47,6 +47,12 @@ class PdfDocumentEngine:
         # Fallback index: page_idx -> most recently rendered entry (for smooth zoom preview)
         self._latest_page_image: Dict[int, RenderCacheEntry] = {}
 
+        # Dedicated lightweight thumbnail LRU cache (isolated from high-res main canvas cache)
+        self._max_thumb_entries: int = 240
+        self._max_thumb_memory_bytes: int = 36 * 1024 * 1024
+        self._thumb_cache: OrderedDict[Tuple[int, int, float], RenderCacheEntry] = OrderedDict()
+        self._current_thumb_memory_bytes: int = 0
+
         # Per-page cached word boxes & character boxes (72 DPI PDF coordinates)
         self._words_cache: Dict[int, List[Tuple]] = {}
         self._chars_cache: Dict[int, List[Tuple[float, float, float, float, str, int, int]]] = {}
@@ -97,6 +103,7 @@ class PdfDocumentEngine:
     def close(self) -> None:
         """Close the current document and release all cached bitmaps."""
         self.clear_cache()
+        self.clear_thumbnail_cache()
         self._words_cache.clear()
         self._chars_cache.clear()
         self._page_sizes.clear()
@@ -106,6 +113,89 @@ class PdfDocumentEngine:
                 self._doc.close()
             finally:
                 self._doc = None
+
+    def _refresh_page_sizes(self) -> None:
+        if self._doc is None:
+            self._page_sizes = []
+        else:
+            self._page_sizes = [
+                (float(page.rect.width), float(page.rect.height)) for page in self._doc
+            ]
+
+    def _clear_all_caches(self) -> None:
+        self.clear_cache()
+        self.clear_thumbnail_cache()
+        self._words_cache.clear()
+        self._chars_cache.clear()
+
+    # ------------------------------------------------------------------
+    # In-memory structural page mutations (Reorder / Rotate / Delete / Insert)
+    # ------------------------------------------------------------------
+    def move_page(self, from_idx: int, to_final_idx: int) -> None:
+        """Move page from_idx so it lands at to_final_idx (both 0-based)."""
+        if self._doc is None:
+            return
+        n = self.page_count
+        if not (0 <= from_idx < n and 0 <= to_final_idx < n) or from_idx == to_final_idx:
+            return
+        if to_final_idx > from_idx:
+            to_arg = to_final_idx + 1 if to_final_idx + 1 < n else -1
+        else:
+            to_arg = to_final_idx
+        self._doc.move_page(from_idx, to_arg)
+        self._refresh_page_sizes()
+        self._clear_all_caches()
+
+    def rotate_page(self, page_idx: int, delta_deg: int) -> Tuple[float, float]:
+        """Rotate page_idx by delta_deg (+90 or -90) and return previous (width_pt, height_pt)."""
+        if self._doc is None or not (0 <= page_idx < self.page_count):
+            raise IndexError(f"Page index out of range: {page_idx}")
+        old_w, old_h = self._page_sizes[page_idx]
+        page = self._doc.load_page(page_idx)
+        page.set_rotation((int(page.rotation) + int(delta_deg)) % 360)
+        reloaded = self._doc.load_page(page_idx)
+        self._page_sizes[page_idx] = (float(reloaded.rect.width), float(reloaded.rect.height))
+        self.invalidate_page(page_idx)
+        self.invalidate_thumbnail(page_idx)
+        self._words_cache.pop(page_idx, None)
+        self._chars_cache.pop(page_idx, None)
+        return (old_w, old_h)
+
+    def export_single_page_bytes(self, page_idx: int) -> bytes:
+        """Serialize a single page into standalone PDF bytes (for lossless DeletePage undo)."""
+        if self._doc is None or not (0 <= page_idx < self.page_count):
+            raise IndexError(f"Page index out of range: {page_idx}")
+        single = fitz.open()
+        try:
+            single.insert_pdf(self._doc, from_page=page_idx, to_page=page_idx)
+            return single.tobytes()
+        finally:
+            single.close()
+
+    def delete_page(self, page_idx: int) -> bytes:
+        """Delete page_idx (preserving >= 1 page) and return its serialized PDF bytes."""
+        if self._doc is None or not (0 <= page_idx < self.page_count):
+            raise IndexError(f"Page index out of range: {page_idx}")
+        if self.page_count <= 1:
+            raise ValueError("Cannot delete the last remaining page")
+        saved_bytes = self.export_single_page_bytes(page_idx)
+        self._doc.delete_page(page_idx)
+        self._refresh_page_sizes()
+        self._clear_all_caches()
+        return saved_bytes
+
+    def insert_page_bytes(self, page_idx: int, page_bytes: bytes) -> None:
+        """Insert single-page PDF bytes at page_idx (used to undo page deletion)."""
+        if self._doc is None:
+            return
+        idx = max(0, min(page_idx, self.page_count))
+        src = fitz.open(stream=page_bytes, filetype="pdf")
+        try:
+            self._doc.insert_pdf(src, start_at=idx)
+        finally:
+            src.close()
+        self._refresh_page_sizes()
+        self._clear_all_caches()
 
     # ------------------------------------------------------------------
     # LRU Render Cache
@@ -202,6 +292,79 @@ class PdfDocumentEngine:
             )
             if self._latest_page_image.get(oldest_key[0]) is oldest_entry:
                 self._latest_page_image.pop(oldest_key[0], None)
+
+    # ------------------------------------------------------------------
+    # Dedicated Lightweight Thumbnail LRU Cache
+    # ------------------------------------------------------------------
+    def clear_thumbnail_cache(self) -> None:
+        self._thumb_cache.clear()
+        self._current_thumb_memory_bytes = 0
+
+    def invalidate_thumbnail(self, page_idx: int) -> None:
+        keys = [k for k in self._thumb_cache if k[0] == page_idx]
+        for k in keys:
+            entry = self._thumb_cache.pop(k)
+            self._current_thumb_memory_bytes = max(
+                0, self._current_thumb_memory_bytes - entry.byte_size
+            )
+
+    def get_cached_thumbnail(
+        self, page_idx: int, max_px: int = 168, dpr: float = 1.0
+    ) -> Optional[QImage]:
+        key = (page_idx, int(max_px), round(max(1.0, float(dpr)), 2))
+        entry = self._thumb_cache.get(key)
+        if entry is not None:
+            self._thumb_cache.move_to_end(key)
+            return entry.image
+        return None
+
+    def render_thumbnail(
+        self, page_idx: int, max_px: int = 168, dpr: float = 1.0
+    ) -> Optional[QImage]:
+        """Render a crisp low-memory thumbnail (annots=False so live vector annotations paint cleanly)."""
+        if self._doc is None or not (0 <= page_idx < self.page_count):
+            return None
+        dpr_norm = round(max(1.0, float(dpr)), 2)
+        max_px_int = max(48, int(max_px))
+        key = (page_idx, max_px_int, dpr_norm)
+        existing = self._thumb_cache.get(key)
+        if existing is not None:
+            self._thumb_cache.move_to_end(key)
+            return existing.image
+
+        w_pt, h_pt = self._page_sizes[page_idx]
+        longest = max(1.0, float(w_pt), float(h_pt))
+        scale = (float(max_px_int) * dpr_norm) / longest
+        page = self._doc.load_page(page_idx)
+        pix = page.get_pixmap(matrix=fitz.Matrix(scale, scale), alpha=False, annots=False)
+
+        qimg = QImage(
+            pix.samples,
+            pix.width,
+            pix.height,
+            pix.stride,
+            QImage.Format.Format_RGB888,
+        ).copy()
+        qimg.setDevicePixelRatio(dpr_norm)
+
+        byte_size = int(qimg.sizeInBytes())
+        entry = RenderCacheEntry(image=qimg, scale_key=round(scale, 4), byte_size=byte_size)
+        self._thumb_cache[key] = entry
+        self._thumb_cache.move_to_end(key)
+        self._current_thumb_memory_bytes += byte_size
+
+        while len(self._thumb_cache) > 1 and (
+            len(self._thumb_cache) > self._max_thumb_entries
+            or self._current_thumb_memory_bytes > self._max_thumb_memory_bytes
+        ):
+            oldest_key, oldest_entry = self._thumb_cache.popitem(last=False)
+            if oldest_key == key:
+                self._thumb_cache[oldest_key] = oldest_entry
+                break
+            self._current_thumb_memory_bytes = max(
+                0, self._current_thumb_memory_bytes - oldest_entry.byte_size
+            )
+        return qimg
 
     # ------------------------------------------------------------------
     # Text word boxes & CJK font helper
