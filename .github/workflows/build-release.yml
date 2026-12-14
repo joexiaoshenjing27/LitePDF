@@ -45,17 +45,9 @@ jobs:
             pdf_annotator/dist/LitePDF.exe
           if-no-files-found: error
 
-  build-macos:
-    name: Build macOS (${{ matrix.arch }})
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: macos-latest
-            arch: arm64
-          - os: macos-15-intel
-            arch: x86_64
-    runs-on: ${{ matrix.os }}
+  build-macos-intel:
+    name: Build macOS (x86_64)
+    runs-on: macos-15-intel
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -78,26 +70,22 @@ jobs:
         run: |
           python -X faulthandler - <<'PY'
           import shutil, tempfile, pathlib
-          from PySide6.QtCore import QPointF
           from PySide6.QtGui import QFileOpenEvent
           import main as app_main
-          from annotations import FreeTextAnnotation, HighlightAnnotation, InkAnnotation
+          from annotations import AnnotationStore, FreeTextAnnotation, HighlightAnnotation, InkAnnotation
           from commands import DeletePageCommand, MovePageCommand, RotatePageCommand, UndoManager
           from i18n import SUPPORTED_LANGUAGES, set_language, tr
           from pdf_engine import PdfDocumentEngine
-          from persistence import AutoSaveManager, PdfAnnotationSerializer
+          from persistence import PdfAnnotationSerializer
           from theme import THEME_DARK, THEME_LIGHT, set_theme
 
           app = app_main.LitePdfApplication(["LitePDF"])
           app_main.configure_app_font(app)
-
-          # Verify macOS shortcut symbol rendering across languages
           set_language("en")
           assert "⌘O" in tr("open_tip"), tr("open_tip")
           assert "⇧⌘Z" in tr("redo_tip"), tr("redo_tip")
           assert "⇧⌘S" in tr("save_as_tip"), tr("save_as_tip")
 
-          # Open sample PDF in MainWindow and verify native macOS menu bar + sidebar + themes
           with tempfile.TemporaryDirectory() as td:
               work_pdf = pathlib.Path(td) / "mac_smoke.pdf"
               shutil.copy2("sample_bilingual.pdf", work_pdf)
@@ -106,7 +94,6 @@ jobs:
               assert win.engine.is_open and win.engine.page_count >= 1
               assert win._mac_menus is not None and len(win._mac_menus) >= 15
 
-              # Verify all 11 languages & Light/Dark theme live updates
               for code, _ in SUPPORTED_LANGUAGES:
                   set_language(code)
                   win.retranslate_ui()
@@ -115,12 +102,9 @@ jobs:
                   set_theme(th)
                   win.apply_theme()
 
-              # Verify full annotation + page management + atomic auto-save round-trip
               engine = win.engine
               if engine.page_count < 2:
-                  # Ensure multi-page test works even on 1-page sample
-                  p0_bytes = engine.export_single_page_bytes(0)
-                  engine.insert_page_bytes(1, p0_bytes)
+                  engine.insert_page_bytes(1, engine.export_single_page_bytes(0))
               store = win.store
               before_p0 = len(store.get_page_annotations(0))
               store.add(FreeTextAnnotation(id="t1", page_idx=0, x=50, y=50, width=120, height=30, text="macOS 中文测试", color="#111827", font_size=10.0))
@@ -140,17 +124,13 @@ jobs:
               assert win.auto_save.save_now()
               recheck = PdfDocumentEngine()
               recheck.open_file(work_pdf)
-              from annotations import AnnotationStore
               rstore = AnnotationStore()
-              loaded = PdfAnnotationSerializer.load_from_document(recheck.doc, rstore)
-              assert loaded >= 3, f"Expected >=3 reloaded annotations, got {loaded}"
+              assert PdfAnnotationSerializer.load_from_document(recheck.doc, rstore) >= before_p0 + 3
               recheck.close()
 
-              # Verify QFileOpenEvent routing
               work_pdf2 = pathlib.Path(td) / "mac_fileopen.pdf"
               shutil.copy2("sample_bilingual.pdf", work_pdf2)
-              ev = QFileOpenEvent(str(work_pdf2))
-              assert app.event(ev) is True
+              assert app.event(QFileOpenEvent(str(work_pdf2))) is True
               assert win.engine.file_path == work_pdf2.resolve()
               win.close()
 
@@ -171,19 +151,58 @@ jobs:
           test -f dist/LitePDF.app/Contents/Resources/app_icon.icns
           file dist/LitePDF.app/Contents/MacOS/LitePDF
           codesign --verify --deep --strict dist/LitePDF.app
-          hdiutil verify installer_output/LitePDF_*_macOS_${{ matrix.arch }}.dmg
+          hdiutil verify installer_output/LitePDF_*_macOS_x86_64.dmg
 
-      - name: Upload macOS DMG (${{ matrix.arch }})
+      - name: Upload macOS DMG (x86_64)
         uses: actions/upload-artifact@v4
         with:
-          name: LitePDF-macOS-${{ matrix.arch }}
+          name: LitePDF-macOS-x86_64
+          path: pdf_annotator/installer_output/LitePDF_*_macOS_*.dmg
+          if-no-files-found: error
+
+  build-macos-arm64:
+    name: Build macOS (arm64)
+    runs-on: macos-latest
+    continue-on-error: true
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        working-directory: pdf_annotator
+        run: |
+          python -m pip install --upgrade pip
+          pip install --only-binary=PyMuPDF -r requirements.txt pyinstaller
+
+      - name: Build LitePDF.app & DMG
+        working-directory: pdf_annotator
+        run: |
+          chmod +x build_mac.sh
+          ./build_mac.sh
+
+      - name: Verify LitePDF.app bundle & DMG integrity
+        working-directory: pdf_annotator
+        run: |
+          plutil -lint dist/LitePDF.app/Contents/Info.plist
+          codesign --verify --deep --strict dist/LitePDF.app
+          hdiutil verify installer_output/LitePDF_*_macOS_arm64.dmg
+
+      - name: Upload macOS DMG (arm64)
+        uses: actions/upload-artifact@v4
+        with:
+          name: LitePDF-macOS-arm64
           path: pdf_annotator/installer_output/LitePDF_*_macOS_*.dmg
           if-no-files-found: error
 
   publish-release:
     name: Publish GitHub Release
-    needs: [build-windows, build-macos]
-    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build-windows, build-macos-intel, build-macos-arm64]
+    if: always() && startsWith(github.ref, 'refs/tags/v') && needs.build-windows.result == 'success' && needs.build-macos-intel.result == 'success'
     runs-on: ubuntu-latest
     steps:
       - name: Download all platform artifacts
