@@ -22,14 +22,15 @@
 
 <p align="center">
   <a href="https://github.com/joexiaoshenjing27/LitePDF/releases/latest/download/LitePDF_Setup_1.3.1.exe"><img src="https://img.shields.io/badge/⬇_Windows_Installer_(Recommended)-LitePDF__Setup__1.3.1.exe-10B981?style=for-the-badge&logo=windows" alt="Download Windows Installer"></a>
-  <a href="https://github.com/joexiaoshenjing27/LitePDF/releases/latest/download/LitePDF_1.3.1_macOS_x86_64.dmg"><img src="https://img.shields.io/badge/⬇_macOS_Installer_(DMG)-LitePDF__1.3.1__macOS__x86__64.dmg-111827?style=for-the-badge&logo=apple" alt="Download macOS DMG"></a>
+  <a href="https://github.com/joexiaoshenjing27/LitePDF/releases/latest/download/LitePDF_1.3.1_macOS_arm64.dmg"><img src="https://img.shields.io/badge/⬇_macOS_Apple_Silicon_(M1--M4)-LitePDF__1.3.1__macOS__arm64.dmg-111827?style=for-the-badge&logo=apple" alt="Download macOS Apple Silicon DMG"></a>
 </p>
 
 | Platform | Package | Recommendation | What it includes |
 |---|---|---|---|
 | **Windows 10 / 11** | **[LitePDF_Setup_1.3.1.exe](https://github.com/joexiaoshenjing27/LitePDF/releases/latest/download/LitePDF_Setup_1.3.1.exe)** | **Recommended (Installer)** | Standard Windows setup wizard — Start Menu & Desktop shortcuts, `.pdf` **Open With / Default App** support, clean uninstaller, and **in-place upgrades** preserving settings. |
 | **Windows 10 / 11** | **[LitePDF.exe](https://github.com/joexiaoshenjing27/LitePDF/releases/latest/download/LitePDF.exe)** | Portable | Single standalone executable — no installation required, double-click to run directly. |
-| **macOS 12+ (Apple Silicon & Intel)** | **[LitePDF_1.3.1_macOS_x86_64.dmg](https://github.com/joexiaoshenjing27/LitePDF/releases/latest/download/LitePDF_1.3.1_macOS_x86_64.dmg)** | **Recommended (macOS DMG)** | Native `LitePDF.app` bundle in a drag-to-Applications `.dmg` — works on Intel Macs natively and on Apple Silicon (M1–M4) via Rosetta 2; includes Retina HiDPI, native macOS menu bar, Finder `.pdf` **Open With** / Dock drop, and trackpad pinch-to-zoom. *(Apple Silicon users can also build a native `arm64` DMG locally in 1 minute with `./build_mac.sh`.)* |
+| **macOS 12–27 (Apple Silicon)** | **[LitePDF_1.3.1_macOS_arm64.dmg](https://github.com/joexiaoshenjing27/LitePDF/releases/latest/download/LitePDF_1.3.1_macOS_arm64.dmg)** | **Recommended (M1–M4 Mac)** | Native Apple Silicon `LitePDF.app` bundle in a drag-to-Applications `.dmg` — zero Rosetta needed; Retina HiDPI, native macOS menu bar, Finder `.pdf` **Open With** / Dock drop, and trackpad pinch-to-zoom. |
+| **macOS 12+ (Intel)** | **[LitePDF_1.3.1_macOS_x86_64.dmg](https://github.com/joexiaoshenjing27/LitePDF/releases/latest/download/LitePDF_1.3.1_macOS_x86_64.dmg)** | Intel Mac | Native `LitePDF.app` bundle for Intel-based Macs (also runs on Apple Silicon via Rosetta 2). |
 
 > ✅ **End Users**: No Python or external runtime is required when using the Windows installer, portable `.exe`, or macOS `.dmg`. Simply download the installer for your OS from the [Releases page](https://github.com/joexiaoshenjing27/LitePDF/releases/latest).  
 > 🍎 **macOS First Launch Note**: Because this open-source build is ad-hoc signed rather than notarized with a paid Apple Developer ID, if macOS Gatekeeper warns on first launch after dragging `LitePDF.app` to `Applications`, either open **System Settings → Privacy & Security → Open Anyway**, or run once in Terminal: `xattr -cr /Applications/LitePDF.app`.  
