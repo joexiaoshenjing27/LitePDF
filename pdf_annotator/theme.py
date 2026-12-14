@@ -9,7 +9,7 @@ from typing import Dict, Optional, Tuple
 
 from PySide6.QtCore import QPointF, QSettings, Qt
 from PySide6.QtGui import QColor, QFont, QFontDatabase, QPainter, QPen
-from PySide6.QtWidgets import QComboBox
+from PySide6.QtWidgets import QApplication, QComboBox
 
 THEME_LIGHT = "light"
 THEME_DARK = "dark"
@@ -934,6 +934,17 @@ QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal {
 def _apply_macos_window_appearance(widget, dark: bool) -> None:
     """Sync macOS native NSWindow titlebar appearance (Aqua / DarkAqua) via libobjc."""
     try:
+        app = QApplication.instance()
+        if app is None or app.platformName().lower() != "cocoa":
+            return
+        if not widget.isWindow() or widget.windowHandle() is None:
+            return
+        view_ptr = int(widget.winId())
+        if view_ptr <= 0x10000:
+            return
+
+        # Ensure AppKit classes (NSAppearance) are loaded in the Objective-C runtime
+        ctypes.cdll.LoadLibrary("/System/Library/Frameworks/AppKit.framework/AppKit")
         libobjc = ctypes.cdll.LoadLibrary("/usr/lib/libobjc.dylib")
         libobjc.objc_getClass.restype = ctypes.c_void_p
         libobjc.objc_getClass.argtypes = [ctypes.c_char_p]
@@ -954,9 +965,6 @@ def _apply_macos_window_appearance(widget, dark: bool) -> None:
             None, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p
         )(libobjc.objc_msgSend)
 
-        view_ptr = int(widget.winId())
-        if not view_ptr:
-            return
         ns_window = msg_id(ctypes.c_void_p(view_ptr), libobjc.sel_registerName(b"window"))
         if not ns_window:
             return
