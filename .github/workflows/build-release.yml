@@ -238,6 +238,6 @@ jobs:
             - **Preserved Clean PyInstaller 6 Nested Framework Signatures**: Updated `build_mac.sh` to verify PyInstaller's bottom-up ad-hoc signature instead of overwriting nested Qt `.framework` bundles with deprecated `codesign --deep`.
             - **Real Frozen `.app` Cocoa Launch Verification in CI**: Added an automated launch test (`LITEPDF_SMOKE_TEST=1`) that executes the packaged `dist/LitePDF.app/Contents/MacOS/LitePDF` directly against the macOS Cocoa WindowServer before publishing.
           files: |
-            release_assets/LitePDF_Setup_*.exe
-            release_assets/LitePDF.exe
-            release_assets/LitePDF_*_macOS_*.dmg
+            release_assets/**/LitePDF_Setup_*.exe
+            release_assets/**/LitePDF.exe
+            release_assets/**/LitePDF_*_macOS_*.dmg
