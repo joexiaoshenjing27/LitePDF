@@ -12,11 +12,15 @@ fi
 
 APP_VERSION="$("$PYTHON_BIN" -c 'import re, pathlib; m = re.search(r"__version__\s*=\s*\"([^\"]+)\"", pathlib.Path("__init__.py").read_text(encoding="utf-8")); print(m.group(1) if m else "1.3.0")')"
 ARCH="$(uname -m)"
-if [[ "$ARCH" != "arm64" && "$ARCH" != "x86_64" ]]; then
-  ARCH="universal"
+if [[ "$ARCH" == "arm64" ]]; then
+  ARCH_LABEL="M-Series_arm64"
+elif [[ "$ARCH" == "x86_64" ]]; then
+  ARCH_LABEL="Intel_x86_64"
+else
+  ARCH_LABEL="Universal"
 fi
 
-echo "=== LitePDF macOS Builder v${APP_VERSION} (${ARCH}) ==="
+echo "=== LitePDF macOS Builder v${APP_VERSION} (${ARCH_LABEL}) ==="
 
 echo "[1/4] Generating Retina assets/app_icon.icns..."
 ICONSET_DIR="$(mktemp -d)/LitePDF.iconset"
@@ -58,7 +62,7 @@ codesign --verify --deep --strict "$APP_BUNDLE"
 
 echo "[4/4] Packaging drag-to-Applications DMG..."
 mkdir -p installer_output
-DMG_NAME="LitePDF_${APP_VERSION}_macOS_${ARCH}.dmg"
+DMG_NAME="LitePDF_${APP_VERSION}_macOS_${ARCH_LABEL}.dmg"
 DMG_PATH="installer_output/${DMG_NAME}"
 rm -f "$DMG_PATH"
 

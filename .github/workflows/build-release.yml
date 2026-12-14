@@ -153,7 +153,7 @@ jobs:
           codesign --verify --deep --strict dist/LitePDF.app
           LITEPDF_SMOKE_TEST=1 dist/LitePDF.app/Contents/MacOS/LitePDF sample_bilingual.pdf | tee /tmp/mac_smoke.log
           grep -q "FROZEN_APP_SMOKE_OK" /tmp/mac_smoke.log
-          hdiutil verify installer_output/LitePDF_*_macOS_x86_64.dmg
+          hdiutil verify installer_output/LitePDF_*_macOS_Intel_x86_64.dmg
 
       - name: Upload macOS DMG (x86_64)
         uses: actions/upload-artifact@v4
@@ -194,7 +194,7 @@ jobs:
           codesign --verify --deep --strict dist/LitePDF.app
           LITEPDF_SMOKE_TEST=1 dist/LitePDF.app/Contents/MacOS/LitePDF sample_bilingual.pdf | tee /tmp/mac_smoke_arm64.log
           grep -q "FROZEN_APP_SMOKE_OK" /tmp/mac_smoke_arm64.log
-          hdiutil verify installer_output/LitePDF_*_macOS_arm64.dmg
+          hdiutil verify installer_output/LitePDF_*_macOS_M-Series_arm64.dmg
 
       - name: Upload macOS DMG (arm64)
         uses: actions/upload-artifact@v4
@@ -230,7 +230,9 @@ jobs:
             - **`LitePDF.exe` (Windows Portable)**: Zero-install single executable; double-click to run anywhere.
 
             #### macOS 12+ – macOS 27 (Monterey through Golden Gate)
-            - **`LitePDF_1.3.1_macOS_arm64.dmg` (Apple Silicon M1–M4 — Native, when attached)** / **`LitePDF_1.3.1_macOS_x86_64.dmg` (Intel & Apple Silicon via Rosetta 2)**: Drag `LitePDF.app` into `Applications`.
+            - **`LitePDF_1.3.1_macOS_M-Series_arm64.dmg` (Apple Silicon M1 / M2 / M3 / M4+ — Recommended)**
+            - **`LitePDF_1.3.1_macOS_Intel_x86_64.dmg` (Intel Mac)**
+            - Drag `LitePDF.app` into `Applications`.
             - *First-launch note (unsigned open-source build)*: After dragging `LitePDF.app` to `Applications`, if macOS Gatekeeper warns on first launch, either open **System Settings → Privacy & Security → Open Anyway**, or run once in Terminal: `xattr -cr /Applications/LitePDF.app`.
 
             ### Fixed in v1.3.1

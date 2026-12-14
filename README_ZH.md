@@ -22,15 +22,15 @@
 
 <p align="center">
   <a href="https://github.com/joexiaoshenjing27/LitePDF/releases/latest/download/LitePDF_Setup_1.3.1.exe"><img src="https://img.shields.io/badge/⬇_Windows_安装包_(推荐)-LitePDF__Setup__1.3.1.exe-10B981?style=for-the-badge&logo=windows" alt="下载 Windows 安装包"></a>
-  <a href="https://github.com/joexiaoshenjing27/LitePDF/releases/latest/download/LitePDF_1.3.1_macOS_arm64.dmg"><img src="https://img.shields.io/badge/⬇_macOS_Apple_Silicon_(M1--M4)-LitePDF__1.3.1__macOS__arm64.dmg-111827?style=for-the-badge&logo=apple" alt="下载 macOS Apple Silicon 原生安装包"></a>
+  <a href="https://github.com/joexiaoshenjing27/LitePDF/releases/latest/download/LitePDF_1.3.1_macOS_M-Series_arm64.dmg"><img src="https://img.shields.io/badge/⬇_macOS_M系列芯片_(Apple_Silicon)-LitePDF__1.3.1__macOS__M--Series__arm64.dmg-111827?style=for-the-badge&logo=apple" alt="下载 macOS M系列原生安装包"></a>
 </p>
 
 | 系统平台 | 安装包 | 推荐度 | 说明 |
 |---|---|---|---|
 | **Windows 10 / 11** | **[LitePDF_Setup_1.3.1.exe](https://github.com/joexiaoshenjing27/LitePDF/releases/latest/download/LitePDF_Setup_1.3.1.exe)** | **首选推荐（安装包）** | 标准 Windows 安装向导：自动创建开始菜单与桌面快捷方式、注册 `.pdf` 右键「打开方式」与默认应用关联、支持干净卸载，并**支持直接覆盖升级旧版本**（自动保留语言与主题设置）。 |
 | **Windows 10 / 11** | **[LitePDF.exe](https://github.com/joexiaoshenjing27/LitePDF/releases/latest/download/LitePDF.exe)** | 绿色便携版 | 单文件免安装版本，下载后双击即可直接运行。 |
-| **macOS 12–27（Apple 芯片）** | **[LitePDF_1.3.1_macOS_arm64.dmg](https://github.com/joexiaoshenjing27/LitePDF/releases/latest/download/LitePDF_1.3.1_macOS_arm64.dmg)** | **首选推荐（M1–M4 Mac）** | 原生 Apple Silicon `LitePDF.app` 应用包（打开 `.dmg` 拖入「应用程序」即可安装/覆盖升级），无需 Rosetta 2；支持 Retina 视网膜显示、macOS 顶部系统菜单栏、访达 `.pdf` 打开方式与触控板双指捏合缩放。 |
-| **macOS 12+（Intel 芯片）** | **[LitePDF_1.3.1_macOS_x86_64.dmg](https://github.com/joexiaoshenjing27/LitePDF/releases/latest/download/LitePDF_1.3.1_macOS_x86_64.dmg)** | Intel Mac 专用 | 适用于 Intel 处理器 Mac 的原生 `LitePDF.app` 磁盘映像。 |
+| **macOS 12–27（M 系列芯片）** | **[LitePDF_1.3.1_macOS_M-Series_arm64.dmg](https://github.com/joexiaoshenjing27/LitePDF/releases/latest/download/LitePDF_1.3.1_macOS_M-Series_arm64.dmg)** | **首选推荐（M1–M4+ Mac）** | 原生 Apple Silicon `LitePDF.app` 应用包（打开 `.dmg` 拖入「应用程序」即可安装/覆盖升级），无需 Rosetta 2；支持 Retina 视网膜显示、macOS 顶部系统菜单栏、访达 `.pdf` 打开方式与触控板双指捏合缩放。 |
+| **macOS 12+（Intel 芯片）** | **[LitePDF_1.3.1_macOS_Intel_x86_64.dmg](https://github.com/joexiaoshenjing27/LitePDF/releases/latest/download/LitePDF_1.3.1_macOS_Intel_x86_64.dmg)** | Intel Mac 专用 | 适用于 Intel 处理器 Mac 的原生 `LitePDF.app` 磁盘映像。 |
 
 > ✅ **普通用户**：使用 Windows 安装包、便携版或 macOS `.dmg` 均**无需安装 Python 或任何运行环境**，直接前往 [Releases 下载页](https://github.com/joexiaoshenjing27/LitePDF/releases/latest) 下载对应系统的安装包即可。  
 > 🍎 **macOS 首次打开提示**：由于开源构建采用本地 ad-hoc 签名而非付费 Apple Developer ID 公证，将 `LitePDF.app` 拖入「应用程序」后首次打开若系统提示无法验证开发者，可在 **系统设置 → 隐私与安全性 → 仍要打开** 中放行，或在终端执行一次：`xattr -cr /Applications/LitePDF.app`。  
@@ -98,7 +98,7 @@ python3 -m venv .venv
 ### 本地一键打包安装包
 - **Windows 标准安装包 (`LitePDF_Setup_1.3.1.exe`)**：双击运行 `pdf_annotator\build_installer.bat`（PyInstaller + Inno Setup 6）。
 - **Windows 便携版 (`dist\LitePDF.exe`)**：双击运行 `pdf_annotator\build_exe.bat`。
-- **macOS 应用包与 DMG (`LitePDF_1.3.1_macOS_<arch>.dmg`)**：
+- **macOS 应用包与 DMG (`LitePDF_1.3.1_macOS_M-Series_arm64.dmg` / `LitePDF_1.3.1_macOS_Intel_x86_64.dmg`)**：
   ```bash
   cd pdf_annotator
   .venv/bin/python -m pip install -r requirements.txt pyinstaller

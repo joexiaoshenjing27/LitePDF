@@ -38,7 +38,7 @@ chmod +x build_mac.sh
 ./build_mac.sh
 ```
 
-Outputs `pdf_annotator/installer_output/LitePDF_1.3.1_macOS_<arch>.dmg`.
+Outputs `pdf_annotator/installer_output/LitePDF_1.3.1_macOS_M-Series_arm64.dmg` (Apple Silicon) or `LitePDF_1.3.1_macOS_Intel_x86_64.dmg` (Intel).
 
 ## Keyboard Shortcuts
 
