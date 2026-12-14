@@ -405,11 +405,16 @@ class PdfDocumentEngine:
     def resolve_cjk_font() -> Tuple[str, Optional[str]]:
         """Return (font_name, font_file_or_None) for CJK text rendering/writing."""
         win_candidates = [
-            Path(r"C:\Windows\Fonts\msyh.ttc"),
-            Path(r"C:\Windows\Fonts\msyh.ttf"),
-            Path(r"C:\Windows\Fonts\simsun.ttc"),
+            ("msyh", Path(r"C:\Windows\Fonts\msyh.ttc")),
+            ("msyh", Path(r"C:\Windows\Fonts\msyh.ttf")),
+            ("simsun", Path(r"C:\Windows\Fonts\simsun.ttc")),
         ]
-        for font_path in win_candidates:
+        mac_candidates = [
+            ("pingfang", Path("/System/Library/Fonts/PingFang.ttc")),
+            ("stheiti", Path("/System/Library/Fonts/STHeiti Medium.ttc")),
+            ("hiragino", Path("/System/Library/Fonts/Hiragino Sans GB.ttc")),
+        ]
+        for font_name, font_path in win_candidates + mac_candidates:
             if font_path.is_file():
-                return ("msyh", str(font_path))
+                return (font_name, str(font_path))
         return ("china-s", None)

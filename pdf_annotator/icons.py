@@ -7,7 +7,7 @@ from typing import Callable, Optional
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
 
-from theme import get_palette
+from theme import default_ui_font_family, get_palette
 
 
 def _stroke_color() -> QColor:
@@ -139,7 +139,7 @@ def icon_text(accent_color: Optional[str] = None, stroke_color: Optional[str] = 
         p.setPen(_pen(QColor(stroke_color) if stroke_color else None))
         p.setBrush(Qt.BrushStyle.NoBrush)
         # Subtle dashed text box corner frame + crisp "A"
-        font = QFont("Segoe UI")
+        font = QFont(default_ui_font_family())
         font.setPixelSize(14)
         font.setBold(True)
         p.setFont(font)

@@ -1,6 +1,6 @@
 # LitePDF — Project Handoff & Engineering Rules (for Antigravity)
 
-This repository contains **LitePDF**, a lightweight, high-performance local Windows PDF reader and annotator built with **Python 3.10+**, **PySide6 (Qt6)**, and **PyMuPDF (`pymupdf`)**.
+This repository contains **LitePDF**, a lightweight, high-performance local Windows & macOS PDF reader and annotator built with **Python 3.10+**, **PySide6 (Qt6)**, and **PyMuPDF (`pymupdf`)**.
 
 ## 1. Non-Negotiable Engineering Constraints
 Always preserve these core architectural invariants when modifying or extending the codebase:
@@ -15,7 +15,7 @@ Always preserve these core architectural invariants when modifying or extending 
 
 | File | Responsibility |
 | :--- | :--- |
-| `main.py` | Entry point, `MainWindow`, `SettingsDialog` (live 11-language & Light/Dark theme switcher), global shortcuts, Windows `AppUserModelID`, close-flush. |
+| `main.py` | Entry point, `LitePdfApplication` (macOS `QFileOpenEvent` Finder/Dock open), `MainWindow` (with native macOS `QMenuBar`), `SettingsDialog` (live 11-language & Light/Dark theme switcher), global shortcuts (`Ctrl` / `⌘`), Windows `AppUserModelID`, close-flush. |
 | `pdf_engine.py` | In-memory PDF loading, HiDPI LRU bitmap cache (`annots=False`), cached `words` and `rawdict` character boxes (`get_page_chars`). |
 | `annotations.py` | 72 DPI annotation dataclasses, `AnnotationStore`, `ToolSettings` (independent color/width per tool), quadratic Bezier smoothing, character-accurate text selection & smart highlight (with scanned-page horizontal fallback), object hit-testing. |
 | `commands.py` | Global `UndoManager` (`Ctrl+Z` / `Ctrl+Y`) including atomic `BatchRemoveAnnotationsCommand` for eraser swipes. |
@@ -23,34 +23,34 @@ Always preserve these core architectural invariants when modifying or extending 
 | `canvas_view.py` | `PdfCanvasView(QAbstractScrollArea)` & `InlineTextEditor(QTextEdit)` (IME-friendly). Handles continuous scroll, cursor-centered `Ctrl+Wheel` zoom, `Space+Drag` / Middle-drag pan, default-mode char text selection & `Ctrl+C`/right-click Copy, draggable/resizable textboxes, live style updates, ink drawing, highlight, and vector eraser. |
 | `thumbnail_sidebar.py` | Resizable, virtualized multi-page thumbnail sidebar (`ThumbnailSidebar` & `ThumbnailGridView`) with responsive 1-to-N column grid reflow, live vector annotation overlays, drag-to-reorder insertion bar, and right-click rotate/delete menu. |
 | `toolbar.py` | Minimalist single-row toolbar (`Open`, `Save As`, Undo/Redo, `Select`, `Text`, unified `Draw ▾` menu containing `Pen / Marker / Highlight / Eraser`, `Style ▾`, zoom controls, page jump, save status badge, `Settings` gear) with live `retranslate_ui()` and `refresh_theme()`. |
-| `theme.py` | Light & Dark theme palettes, QSS stylesheet builder, `QSettings` persistence (`ui/theme`), and Windows 10/11 DWM titlebar dark mode support. |
+| `theme.py` | Light & Dark theme palettes, QSS stylesheet builder, cross-platform UI/CJK font resolvers, `QSettings` persistence (`ui/theme`), Windows 10/11 DWM & macOS `NSWindow` titlebar dark mode support. |
 | `icons.py` | 2x HiDPI programmatic vector line-art icons synced with active theme stroke colors (no external icon font dependency). |
 | `i18n.py` | 11 popular world languages (`en`, `zh`, `zh_TW`, `ja`, `ko`, `es`, `fr`, `de`, `pt`, `ru`, `it`) and `QSettings("LitePDF", "LitePDF")` persistence. |
-| `assets/` | Multi-resolution `app_icon.ico` (16–256px) and `app_icon.png` (512px). |
-| `build_win.spec` | PyInstaller windowed `.exe` spec bundling `assets/`. |
+| `assets/` | Multi-resolution `app_icon.ico` (16–256px), Retina `app_icon.icns` (16–1024px), and `app_icon.png` (512px). |
+| `build_win.spec` / `build_mac.spec` | PyInstaller specs for Windows windowed `.exe` and macOS `LitePDF.app` bundle (with `.pdf` `CFBundleDocumentTypes` & Retina `Info.plist`). |
 | `installer/LitePDF_Setup.iss` | Inno Setup 6 script: Start Menu shortcut, Uninstaller, `.pdf` Open With / Default App registry keys. |
 | `build_installer.bat` / `build_exe.bat` | Pure ASCII + CRLF Windows one-click build scripts (flat `goto` flow; never put `%ProgramFiles(x86)%` inside parenthesized `if (...)` blocks). |
+| `build_mac.sh` | Pure LF macOS one-click build script: builds `app_icon.icns`, `LitePDF.app`, ad-hoc `codesign`, and drag-to-Applications `.dmg`. |
 
 ## 3. Implemented Features & Known Gotchas
 - **Text Box**: Default font size `10pt` (adjustable `8pt–28pt`), color & font size editable both during typing and after committing (select box → `Style ▾`), draggable in both `Select` and `Text` modes, `Backspace` / `Delete` deletes selected box when not typing (toolbar buttons use `NoFocus` so they never steal keyboard focus).
 - **Smart Highlight**: Uses `rawdict` per-character coordinates (`compute_char_smart_highlight`) matching default text selection 1:1; falls back to horizontal strip on scanned/image pages.
 - **Smart `Ctrl+S`**: Immediately saves when dirty; opens `Save As` when already saved. `Ctrl+Shift+S` always opens `Save As`.
-- **Packaging Gotcha**: Always keep `.bat` and `.iss` files pure ASCII with Windows CRLF (`\r\n`), and avoid parenthesized `if (...)` blocks in `.bat` files because `C:\Program Files (x86)` breaks `cmd.exe` block parsing.
+- **Packaging Gotcha**: Always keep `.bat` and `.iss` files pure ASCII with Windows CRLF (`\r\n`), and avoid parenthesized `if (...)` blocks in `.bat` files because `C:\Program Files (x86)` breaks `cmd.exe` block parsing. Always keep `build_mac.sh` in Unix LF (`\n`).
 
-## 4. Local Development & Build Commands (Windows)
+## 4. Local Development & Build Commands (Windows & macOS)
 
 ```powershell
-# Run from source
+# Run from source (Windows)
 cd pdf_annotator
 pip install -r requirements.txt
 python main.py sample_bilingual.pdf
 
-# Build standalone EXE + Windows Setup Installer (outputs installer_output\LitePDF_Setup_1.2.3.exe)
+# Build standalone EXE + Windows Setup Installer (outputs installer_output\LitePDF_Setup_1.3.0.exe)
 .\build_installer.bat
 
-# Quick headless smoke check (optional)
-$env:QT_QPA_PLATFORM="offscreen"
-python -c "import main; print('Import OK')"
+# Build native macOS .app + .dmg (on macOS 12+ Apple Silicon or Intel)
+# cd pdf_annotator && chmod +x build_mac.sh && ./build_mac.sh
 ```
 
 ## 5. Release & Local Auto-Install Rule (Mandatory)

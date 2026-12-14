@@ -7,13 +7,15 @@ import sys
 from pathlib import Path
 from typing import Optional
 
-from PySide6.QtCore import QRectF, QSettings, Qt
+from PySide6.QtCore import QEvent, QRectF, QSettings, Qt
 from PySide6.QtGui import (
+    QAction,
     QCloseEvent,
     QColor,
     QDragEnterEvent,
     QDragLeaveEvent,
     QDropEvent,
+    QFileOpenEvent,
     QFont,
     QIcon,
     QKeySequence,
@@ -68,22 +70,58 @@ from toolbar import TopToolBar
 try:
     from __init__ import __version__ as APP_VERSION
 except Exception:
-    APP_VERSION = "1.2.3"
+    APP_VERSION = "1.3.0"
 
 
 def _get_resource_path(rel_path: str) -> Path:
-    """Resolve bundled asset path for both source run and PyInstaller frozen exe."""
+    """Resolve bundled asset path for source runs, Windows EXE, and macOS .app bundles."""
     base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
     return base / rel_path
 
 
 def _load_app_icon() -> QIcon:
     icon = QIcon()
-    for rel in ("assets/app_icon.ico", "assets/app_icon.png"):
+    candidates = (
+        ("assets/app_icon.png", "assets/app_icon.icns", "assets/app_icon.ico")
+        if sys.platform == "darwin"
+        else ("assets/app_icon.ico", "assets/app_icon.png")
+    )
+    for rel in candidates:
         p = _get_resource_path(rel)
         if p.is_file():
             icon.addFile(str(p))
     return icon
+
+
+class LitePdfApplication(QApplication):
+    """QApplication subclass handling macOS Finder Open With / Dock drop QFileOpenEvent."""
+
+    def __init__(self, argv: list[str]) -> None:
+        super().__init__(argv)
+        self._main_window: Optional["MainWindow"] = None
+        self.pending_open_path: Optional[str] = None
+
+    def attach_main_window(self, window: "MainWindow") -> None:
+        self._main_window = window
+        if self.pending_open_path:
+            pending = self.pending_open_path
+            self.pending_open_path = None
+            if not window.engine.is_open and Path(pending).is_file():
+                window.open_pdf(pending)
+
+    def event(self, ev: QEvent) -> bool:
+        if ev.type() == QEvent.Type.FileOpen and isinstance(ev, QFileOpenEvent):
+            file_path = ev.file()
+            if file_path and Path(file_path).is_file():
+                if self._main_window is not None:
+                    self._main_window.open_pdf(file_path)
+                    self._main_window.raise_()
+                    self._main_window.activateWindow()
+                else:
+                    self.pending_open_path = file_path
+                ev.accept()
+                return True
+        return super().event(ev)
 
 
 class ThemePreviewCard(QPushButton):
@@ -362,7 +400,10 @@ class MainWindow(QMainWindow):
         vbox.addWidget(self.splitter, stretch=1)
         self.setCentralWidget(container)
 
+        self._mac_menus = None
         self._connect_signals()
+        if sys.platform == "darwin":
+            self._setup_macos_menu_bar()
         self._register_shortcuts()
         self._select_tool(ToolType.SELECT)
 
@@ -402,18 +443,143 @@ class MainWindow(QMainWindow):
         self.auto_save.status_changed.connect(self.toolbar.set_save_status)
         self.undo_manager.add_listener(self._sync_undo_redo_ui)
 
+    def _setup_macos_menu_bar(self) -> None:
+        """Create a native macOS global top menu bar synced with all 11 languages."""
+        mb = self.menuBar()
+        file_menu = mb.addMenu(tr("menu_file"))
+        act_open = QAction(tr("open"), self)
+        act_open.setShortcut(QKeySequence("Ctrl+O"))
+        act_open.triggered.connect(self._open_file_dialog)
+        file_menu.addAction(act_open)
+
+        act_save = QAction(tr("menu_save"), self)
+        act_save.setShortcut(QKeySequence("Ctrl+S"))
+        act_save.triggered.connect(self._on_ctrl_s)
+        file_menu.addAction(act_save)
+
+        act_save_as = QAction(tr("save_as"), self)
+        act_save_as.setShortcut(QKeySequence("Ctrl+Shift+S"))
+        act_save_as.triggered.connect(self._save_as_dialog)
+        file_menu.addAction(act_save_as)
+
+        file_menu.addSeparator()
+        act_close = QAction(tr("menu_close_window"), self)
+        act_close.setShortcut(QKeySequence("Ctrl+W"))
+        act_close.triggered.connect(self.close)
+        file_menu.addAction(act_close)
+
+        act_settings = QAction(tr("settings_title"), self)
+        act_settings.setShortcut(QKeySequence("Ctrl+,"))
+        act_settings.setMenuRole(QAction.MenuRole.PreferencesRole)
+        act_settings.triggered.connect(self._open_settings_dialog)
+        file_menu.addAction(act_settings)
+
+        edit_menu = mb.addMenu(tr("menu_edit"))
+        act_undo = QAction(tr("menu_undo"), self)
+        act_undo.setShortcut(QKeySequence("Ctrl+Z"))
+        act_undo.triggered.connect(self._do_undo)
+        edit_menu.addAction(act_undo)
+
+        act_redo = QAction(tr("menu_redo"), self)
+        act_redo.setShortcut(QKeySequence("Ctrl+Shift+Z"))
+        act_redo.triggered.connect(self._do_redo)
+        edit_menu.addAction(act_redo)
+
+        edit_menu.addSeparator()
+        act_copy = QAction(tr("menu_copy"), self)
+        act_copy.setShortcut(QKeySequence("Ctrl+C"))
+        act_copy.triggered.connect(self._do_copy)
+        edit_menu.addAction(act_copy)
+
+        view_menu = mb.addMenu(tr("menu_view"))
+        act_sidebar = QAction(tr("menu_toggle_sidebar"), self)
+        act_sidebar.setShortcut(QKeySequence("Ctrl+B"))
+        act_sidebar.triggered.connect(self._toggle_sidebar_shortcut)
+        view_menu.addAction(act_sidebar)
+
+        view_menu.addSeparator()
+        act_zoom_in = QAction(tr("menu_zoom_in"), self)
+        act_zoom_in.setShortcut(QKeySequence("Ctrl++"))
+        act_zoom_in.triggered.connect(self.canvas.zoom_in)
+        view_menu.addAction(act_zoom_in)
+
+        act_zoom_out = QAction(tr("menu_zoom_out"), self)
+        act_zoom_out.setShortcut(QKeySequence("Ctrl+-"))
+        act_zoom_out.triggered.connect(self.canvas.zoom_out)
+        view_menu.addAction(act_zoom_out)
+
+        act_actual = QAction(tr("menu_actual_size"), self)
+        act_actual.setShortcut(QKeySequence("Ctrl+0"))
+        act_actual.triggered.connect(lambda: self.canvas.set_zoom(1.0))
+        view_menu.addAction(act_actual)
+
+        view_menu.addSeparator()
+        act_fit_w = QAction(tr("fit_width_tip"), self)
+        act_fit_w.triggered.connect(self.canvas.fit_width)
+        view_menu.addAction(act_fit_w)
+
+        act_fit_p = QAction(tr("fit_page_tip"), self)
+        act_fit_p.triggered.connect(self.canvas.fit_page)
+        view_menu.addAction(act_fit_p)
+
+        self._mac_menus = {
+            "file_menu": file_menu,
+            "edit_menu": edit_menu,
+            "view_menu": view_menu,
+            "open": act_open,
+            "save": act_save,
+            "save_as": act_save_as,
+            "close": act_close,
+            "settings": act_settings,
+            "undo": act_undo,
+            "redo": act_redo,
+            "copy": act_copy,
+            "sidebar": act_sidebar,
+            "zoom_in": act_zoom_in,
+            "zoom_out": act_zoom_out,
+            "actual_size": act_actual,
+            "fit_width": act_fit_w,
+            "fit_page": act_fit_p,
+        }
+
+    def _retranslate_macos_menus(self) -> None:
+        if not self._mac_menus:
+            return
+        m = self._mac_menus
+        m["file_menu"].setTitle(tr("menu_file"))
+        m["edit_menu"].setTitle(tr("menu_edit"))
+        m["view_menu"].setTitle(tr("menu_view"))
+        m["open"].setText(tr("open"))
+        m["save"].setText(tr("menu_save"))
+        m["save_as"].setText(tr("save_as"))
+        m["close"].setText(tr("menu_close_window"))
+        m["settings"].setText(tr("settings_title"))
+        m["undo"].setText(tr("menu_undo"))
+        m["redo"].setText(tr("menu_redo"))
+        m["copy"].setText(tr("menu_copy"))
+        m["sidebar"].setText(tr("menu_toggle_sidebar"))
+        m["zoom_in"].setText(tr("menu_zoom_in"))
+        m["zoom_out"].setText(tr("menu_zoom_out"))
+        m["actual_size"].setText(tr("menu_actual_size"))
+        m["fit_width"].setText(tr("fit_width_tip"))
+        m["fit_page"].setText(tr("fit_page_tip"))
+
     def _register_shortcuts(self) -> None:
-        QShortcut(QKeySequence("Ctrl+O"), self, activated=self._open_file_dialog)
-        QShortcut(QKeySequence("Ctrl+S"), self, activated=self._on_ctrl_s)
-        QShortcut(QKeySequence("Ctrl+Shift+S"), self, activated=self._save_as_dialog)
+        if sys.platform != "darwin":
+            QShortcut(QKeySequence("Ctrl+O"), self, activated=self._open_file_dialog)
+            QShortcut(QKeySequence("Ctrl+S"), self, activated=self._on_ctrl_s)
+            QShortcut(QKeySequence("Ctrl+Shift+S"), self, activated=self._save_as_dialog)
+            QShortcut(QKeySequence("Ctrl++"), self, activated=self.canvas.zoom_in)
+            QShortcut(QKeySequence("Ctrl+-"), self, activated=self.canvas.zoom_out)
+            QShortcut(QKeySequence("Ctrl+0"), self, activated=lambda: self.canvas.set_zoom(1.0))
+            QShortcut(QKeySequence("Ctrl+Z"), self, activated=self._do_undo)
+            QShortcut(QKeySequence("Ctrl+Shift+Z"), self, activated=self._do_redo)
+            QShortcut(QKeySequence("Ctrl+C"), self, activated=self._do_copy)
+            QShortcut(QKeySequence("Ctrl+B"), self, activated=self._toggle_sidebar_shortcut)
+            QShortcut(QKeySequence("Ctrl+,"), self, activated=self._open_settings_dialog)
+
         QShortcut(QKeySequence("Ctrl+="), self, activated=self.canvas.zoom_in)
-        QShortcut(QKeySequence("Ctrl++"), self, activated=self.canvas.zoom_in)
-        QShortcut(QKeySequence("Ctrl+-"), self, activated=self.canvas.zoom_out)
-        QShortcut(QKeySequence("Ctrl+0"), self, activated=lambda: self.canvas.set_zoom(1.0))
-        QShortcut(QKeySequence("Ctrl+Z"), self, activated=self._do_undo)
         QShortcut(QKeySequence("Ctrl+Y"), self, activated=self._do_redo)
-        QShortcut(QKeySequence("Ctrl+C"), self, activated=self._do_copy)
-        QShortcut(QKeySequence("Ctrl+B"), self, activated=self._toggle_sidebar_shortcut)
 
         QShortcut(QKeySequence("V"), self, activated=lambda: self._tool_shortcut(ToolType.SELECT))
         QShortcut(QKeySequence("T"), self, activated=lambda: self._tool_shortcut(ToolType.TEXT))
@@ -450,6 +616,7 @@ class MainWindow(QMainWindow):
             self.setWindowTitle(tr("app_title"))
         self.toolbar.retranslate_ui()
         self.sidebar.retranslate_ui()
+        self._retranslate_macos_menus()
         self.canvas.viewport().update()
 
     def _is_typing_in_input(self) -> bool:
@@ -518,12 +685,22 @@ class MainWindow(QMainWindow):
         self.canvas.delete_selected_annotation()
 
     def _do_copy(self) -> None:
-        if self._is_typing_in_input():
+        if self.canvas.is_editing_text:
+            self.canvas._inline_editor.copy()
+            return
+        w = QApplication.focusWidget()
+        if isinstance(w, (QLineEdit, QTextEdit)) and w.isVisible():
+            w.copy()
             return
         self.canvas.copy_selected_text()
 
     def _do_undo(self) -> None:
-        if self._is_typing_in_input():
+        if self.canvas.is_editing_text:
+            self.canvas._inline_editor.undo()
+            return
+        w = QApplication.focusWidget()
+        if isinstance(w, (QLineEdit, QTextEdit)) and w.isVisible():
+            w.undo()
             return
         if self.undo_manager.undo():
             self.canvas.annotations_modified.emit()
@@ -531,7 +708,12 @@ class MainWindow(QMainWindow):
             self.canvas.viewport().update()
 
     def _do_redo(self) -> None:
-        if self._is_typing_in_input():
+        if self.canvas.is_editing_text:
+            self.canvas._inline_editor.redo()
+            return
+        w = QApplication.focusWidget()
+        if isinstance(w, (QLineEdit, QTextEdit)) and w.isVisible():
+            w.redo()
             return
         if self.undo_manager.redo():
             self.canvas.annotations_modified.emit()
@@ -766,22 +948,35 @@ class MainWindow(QMainWindow):
         super().closeEvent(event)
 
 
+def _extract_initial_pdf_arg(argv: list[str]) -> Optional[str]:
+    """Return the first valid local file path from argv (ignoring macOS -psn_* flags)."""
+    for raw in argv[1:]:
+        cleaned = raw.strip('"')
+        if not cleaned or cleaned.startswith("-"):
+            continue
+        if Path(cleaned).is_file():
+            return cleaned
+    return None
+
+
 def main() -> int:
     if sys.platform == "win32":
         try:
             ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("LitePDF.Annotator.App.1")
         except Exception:
             pass
-    app = QApplication(sys.argv)
+    app = LitePdfApplication(sys.argv)
+    app.setApplicationName("LitePDF")
+    app.setApplicationDisplayName("LitePDF")
+    app.setApplicationVersion(APP_VERSION)
     configure_app_font(app)
     app_icon = _load_app_icon()
     if not app_icon.isNull():
         app.setWindowIcon(app_icon)
     app.setStyleSheet(build_app_stylesheet())
-    initial_pdf = sys.argv[1].strip('"') if len(sys.argv) > 1 else None
-    if initial_pdf and not Path(initial_pdf).is_file():
-        initial_pdf = None
+    initial_pdf = _extract_initial_pdf_arg(sys.argv)
     window = MainWindow(initial_pdf=initial_pdf)
+    app.attach_main_window(window)
     window.show()
     apply_window_titlebar_theme(window, is_dark_theme())
     return app.exec()

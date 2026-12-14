@@ -12,6 +12,8 @@ from typing import Dict, List, Optional, Sequence, Tuple
 from PySide6.QtCore import QPointF, QRectF
 from PySide6.QtGui import QColor, QFont, QPainterPath, QTextDocument, QTextOption
 
+from theme import default_cjk_font_family
+
 
 class ToolType(str, Enum):
     SELECT = "select"
@@ -272,13 +274,13 @@ def measure_wrapped_text_height(
     text: str,
     width_pt: float,
     font_size_pt: float = 13.0,
-    font_family: str = "Microsoft YaHei",
+    font_family: Optional[str] = None,
     padding_pt: float = 4.0,
 ) -> float:
     """Measure wrapped height of text in PDF logical points (72 DPI invariant)."""
     doc = QTextDocument()
     doc.setDocumentMargin(padding_pt)
-    font = QFont(font_family)
+    font = QFont(font_family or default_cjk_font_family())
     font.setPixelSize(max(8, int(round(font_size_pt))))
     doc.setDefaultFont(font)
     opt = QTextOption()

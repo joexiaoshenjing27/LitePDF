@@ -1,0 +1,220 @@
+name: Build & Release (Windows + macOS)
+
+on:
+  push:
+    branches: [ main, master ]
+    tags: [ 'v*' ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    name: Build Windows (x64)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        working-directory: pdf_annotator
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+
+      - name: Build LitePDF.exe
+        working-directory: pdf_annotator
+        run: pyinstaller --clean --noconfirm build_win.spec
+
+      - name: Build Windows Setup Installer (Inno Setup)
+        working-directory: pdf_annotator
+        run: iscc installer/LitePDF_Setup.iss
+
+      - name: Upload Windows Installer & Portable EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: LitePDF-Windows-Installer
+          path: |
+            pdf_annotator/installer_output/LitePDF_Setup_*.exe
+            pdf_annotator/dist/LitePDF.exe
+          if-no-files-found: error
+
+  build-macos:
+    name: Build macOS (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            arch: arm64
+          - os: macos-15-intel
+            arch: x86_64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        working-directory: pdf_annotator
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+
+      - name: Run macOS feature-parity smoke tests
+        working-directory: pdf_annotator
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          python - <<'PY'
+          import shutil, tempfile, pathlib
+          from PySide6.QtCore import QPointF
+          from PySide6.QtGui import QFileOpenEvent
+          import main as app_main
+          from annotations import FreeTextAnnotation, HighlightAnnotation, InkAnnotation
+          from commands import DeletePageCommand, MovePageCommand, RotatePageCommand, UndoManager
+          from i18n import SUPPORTED_LANGUAGES, set_language, tr
+          from pdf_engine import PdfDocumentEngine
+          from persistence import AutoSaveManager, PdfAnnotationSerializer
+          from theme import THEME_DARK, THEME_LIGHT, set_theme
+
+          app = app_main.LitePdfApplication(["LitePDF"])
+          app_main.configure_app_font(app)
+
+          # Verify macOS shortcut symbol rendering across languages
+          set_language("en")
+          assert "⌘O" in tr("open_tip"), tr("open_tip")
+          assert "⇧⌘Z" in tr("redo_tip"), tr("redo_tip")
+          assert "⇧⌘S" in tr("save_as_tip"), tr("save_as_tip")
+
+          # Open sample PDF in MainWindow and verify native macOS menu bar + sidebar + themes
+          with tempfile.TemporaryDirectory() as td:
+              work_pdf = pathlib.Path(td) / "mac_smoke.pdf"
+              shutil.copy2("sample_bilingual.pdf", work_pdf)
+              win = app_main.MainWindow(initial_pdf=str(work_pdf))
+              app.attach_main_window(win)
+              assert win.engine.is_open and win.engine.page_count >= 1
+              assert win._mac_menus is not None and len(win._mac_menus) >= 15
+
+              # Verify all 11 languages & Light/Dark theme live updates
+              for code, _ in SUPPORTED_LANGUAGES:
+                  set_language(code)
+                  win.retranslate_ui()
+              set_language("en")
+              for th in (THEME_DARK, THEME_LIGHT):
+                  set_theme(th)
+                  win.apply_theme()
+
+              # Verify full annotation + page management + atomic auto-save round-trip
+              engine = win.engine
+              if engine.page_count < 2:
+                  # Ensure multi-page test works even on 1-page sample
+                  p0_bytes = engine.export_single_page_bytes(0)
+                  engine.insert_page_bytes(1, p0_bytes)
+              store = win.store
+              before_p0 = len(store.get_page_annotations(0))
+              store.add(FreeTextAnnotation(id="t1", page_idx=0, x=50, y=50, width=120, height=30, text="macOS 中文测试", color="#111827", font_size=10.0))
+              store.add(HighlightAnnotation(id="h1", page_idx=0, color="#FACC15", opacity=0.38, quads=[(40, 80, 180, 96)], is_snapped=True))
+              store.add(InkAnnotation(id="i1", page_idx=0, color="#EF4444", opacity=1.0, pen_type="solid", stroke_width=2.5, points=[(30, 30), (90, 60)]))
+
+              um = UndoManager()
+              um.push_and_execute(MovePageCommand(engine, store, 0, 1, lambda _: None))
+              assert len(store.get_page_annotations(1)) == before_p0 + 3
+              um.undo()
+              assert len(store.get_page_annotations(0)) == before_p0 + 3
+              um.push_and_execute(RotatePageCommand(engine, store, 0, 90, lambda _: None))
+              um.undo()
+              um.push_and_execute(DeletePageCommand(engine, store, 1, lambda _: None))
+              um.undo()
+
+              assert win.auto_save.save_now()
+              recheck = PdfDocumentEngine()
+              recheck.open_file(work_pdf)
+              from annotations import AnnotationStore
+              rstore = AnnotationStore()
+              loaded = PdfAnnotationSerializer.load_from_document(recheck.doc, rstore)
+              assert loaded >= 3, f"Expected >=3 reloaded annotations, got {loaded}"
+              recheck.close()
+
+              # Verify QFileOpenEvent routing
+              work_pdf2 = pathlib.Path(td) / "mac_fileopen.pdf"
+              shutil.copy2("sample_bilingual.pdf", work_pdf2)
+              ev = QFileOpenEvent(str(work_pdf2))
+              assert app.event(ev) is True
+              assert win.engine.file_path == work_pdf2.resolve()
+              win.close()
+
+          print("MACOS_SMOKE_TESTS_OK")
+          PY
+
+      - name: Build LitePDF.app & DMG
+        working-directory: pdf_annotator
+        run: |
+          chmod +x build_mac.sh
+          ./build_mac.sh
+
+      - name: Verify LitePDF.app bundle & DMG integrity
+        working-directory: pdf_annotator
+        run: |
+          plutil -lint dist/LitePDF.app/Contents/Info.plist
+          grep -q "com.adobe.pdf" dist/LitePDF.app/Contents/Info.plist
+          test -f dist/LitePDF.app/Contents/Resources/app_icon.icns
+          file dist/LitePDF.app/Contents/MacOS/LitePDF
+          codesign --verify --deep --strict dist/LitePDF.app
+          hdiutil verify installer_output/LitePDF_*_macOS_${{ matrix.arch }}.dmg
+
+      - name: Upload macOS DMG (${{ matrix.arch }})
+        uses: actions/upload-artifact@v4
+        with:
+          name: LitePDF-macOS-${{ matrix.arch }}
+          path: pdf_annotator/installer_output/LitePDF_*_macOS_*.dmg
+          if-no-files-found: error
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [build-windows, build-macos]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all platform artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release_assets
+          merge-multiple: true
+
+      - name: List release assets
+        run: ls -lh release_assets/
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          body: |
+            ### Recommended Downloads
+
+            #### Windows 10 / 11
+            - **`LitePDF_Setup_1.3.0.exe` (Windows Installer — Recommended)**: Creates Start Menu & Desktop shortcuts, registers `.pdf` Open With / Default App integration, includes a clean uninstaller, and **automatically upgrades existing installations in place while preserving language & theme preferences**.
+            - **`LitePDF.exe` (Windows Portable)**: Zero-install single executable; double-click to run anywhere.
+
+            #### macOS 12+ (Monterey / Ventura / Sonoma / Sequoia)
+            - **`LitePDF_1.3.0_macOS_arm64.dmg` (Apple Silicon M1–M4 — Recommended)**: Native `LitePDF.app` bundle inside a drag-to-Applications disk image.
+            - **`LitePDF_1.3.0_macOS_x86_64.dmg` (Intel Mac)**: Native `LitePDF.app` bundle for Intel-based Macs.
+            - *First-launch note (unsigned open-source build)*: After dragging `LitePDF.app` to `Applications`, if macOS Gatekeeper warns on first launch, either open **System Settings → Privacy & Security → Open Anyway**, or run once in Terminal: `xattr -cr /Applications/LitePDF.app`.
+
+            ### Highlights in v1.3.0 (Full macOS Parity Release)
+            - **Full-Featured macOS Edition (Apple Silicon `arm64` + Intel `x86_64`)**: Complete feature parity with Windows—in-memory PDF engine, native `/Annots` + 1.5s atomic auto-save, 11 languages, Light (*Archival Studio*) & Dark (*Midnight Desk*) themes, resizable multi-page thumbnail sidebar with live annotations and undoable page reorder/rotate/delete, inline IME text boxes, Bezier pen/marker, character-accurate smart highlight, and vector eraser.
+            - **Native macOS Integration**: System top menu bar synced across all 11 languages, Finder **Open With** / double-click `.pdf` & Dock drop (`QFileOpenEvent`), MacBook trackpad **pinch-to-zoom** & smooth `⌘ + Scroll`, native `⌘` / `⇧⌘` shortcut badges (`⇧⌘Z` Redo, `⌘,` Settings), SF Pro / PingFang SC typography, Retina `.icns` app icon, and native `Aqua` / `DarkAqua` window title bar sync.
+          files: |
+            release_assets/LitePDF_Setup_*.exe
+            release_assets/LitePDF.exe
+            release_assets/LitePDF_*_macOS_*.dmg

@@ -425,6 +425,7 @@ class TopToolBar(QFrame):
         zoom_group.addWidget(self.zoom_out_btn)
 
         self.zoom_combo = ChevronComboBox()
+        self.zoom_combo.setAttribute(Qt.WidgetAttribute.WA_MacShowFocusRect, False)
         self.zoom_combo.setFixedSize(72, 30)
         for preset in self.ZOOM_PRESETS:
             self.zoom_combo.addItem(f"{int(preset * 100)}%", preset)
@@ -466,6 +467,7 @@ class TopToolBar(QFrame):
 
         self.page_input = QLineEdit("0")
         self.page_input.setObjectName("PageInput")
+        self.page_input.setAttribute(Qt.WidgetAttribute.WA_MacShowFocusRect, False)
         self.page_input.setFixedWidth(34)
         self.page_input.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.page_input.setValidator(QIntValidator(1, 99999, self))

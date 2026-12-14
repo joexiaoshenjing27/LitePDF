@@ -36,7 +36,7 @@ from annotations import (
 )
 from i18n import tr
 from pdf_engine import PdfDocumentEngine
-from theme import get_palette, is_dark_theme
+from theme import default_cjk_font_family, get_palette, is_dark_theme
 
 
 @dataclass(frozen=True)
@@ -446,7 +446,7 @@ class ThumbnailGridView(QAbstractScrollArea):
                     max(4.0, a.height * sy),
                 )
                 px_sz = max(3, int(round(a.font_size * sx)))
-                font = QFont("Microsoft YaHei")
+                font = QFont(default_cjk_font_family())
                 font.setPixelSize(px_sz)
                 painter.setFont(font)
                 painter.setPen(QColor(a.color))

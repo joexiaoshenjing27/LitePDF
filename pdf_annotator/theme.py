@@ -163,13 +163,47 @@ class ChevronComboBox(QComboBox):
         p.end()
 
 
+def default_ui_font_family() -> str:
+    """Return the native crisp UI font family for the active operating system."""
+    if sys.platform == "darwin":
+        return ".AppleSystemUIFont"
+    if sys.platform == "win32":
+        try:
+            if "Segoe UI Variable Text" in set(QFontDatabase.families()):
+                return "Segoe UI Variable Text"
+        except Exception:
+            pass
+        return "Segoe UI"
+    return "Noto Sans"
+
+
+def default_cjk_font_family() -> str:
+    """Return a clean CJK-capable font family for on-canvas FreeText annotations."""
+    if sys.platform == "darwin":
+        try:
+            families = set(QFontDatabase.families())
+            for fam in ("PingFang SC", "Hiragino Sans GB", "STHeiti", "Heiti SC"):
+                if fam in families:
+                    return fam
+        except Exception:
+            pass
+        return "PingFang SC"
+    if sys.platform == "win32":
+        return "Microsoft YaHei"
+    return "Noto Sans CJK SC"
+
+
 def configure_app_font(app) -> None:
-    """Use Segoe UI Variable Text on Windows 11 when present, falling back cleanly to Segoe UI."""
+    """Configure platform-native UI typography (Segoe UI Variable on Windows, SF Pro on macOS)."""
     if app is None:
         return
     try:
-        families = set(QFontDatabase.families())
-        family = "Segoe UI Variable Text" if "Segoe UI Variable Text" in families else "Segoe UI"
+        if sys.platform == "darwin":
+            font = QFontDatabase.systemFont(QFontDatabase.SystemFont.GeneralFont)
+            font.setPointSizeF(13.0)
+            app.setFont(font)
+            return
+        family = default_ui_font_family()
         font = QFont(family, 9)
         font.setPointSizeF(9.5)
         app.setFont(font)
@@ -897,9 +931,72 @@ QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal {
 """
 
 
+def _apply_macos_window_appearance(widget, dark: bool) -> None:
+    """Sync macOS native NSWindow titlebar appearance (Aqua / DarkAqua) via libobjc."""
+    try:
+        libobjc = ctypes.cdll.LoadLibrary("/usr/lib/libobjc.dylib")
+        libobjc.objc_getClass.restype = ctypes.c_void_p
+        libobjc.objc_getClass.argtypes = [ctypes.c_char_p]
+        libobjc.sel_registerName.restype = ctypes.c_void_p
+        libobjc.sel_registerName.argtypes = [ctypes.c_char_p]
+
+        # Explicit CFUNCTYPE casts are required on Apple Silicon (arm64) ABI.
+        msg_id = ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p)(
+            libobjc.objc_msgSend
+        )
+        msg_id_cstr = ctypes.CFUNCTYPE(
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_char_p
+        )(libobjc.objc_msgSend)
+        msg_id_id = ctypes.CFUNCTYPE(
+            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p
+        )(libobjc.objc_msgSend)
+        msg_void_id = ctypes.CFUNCTYPE(
+            None, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p
+        )(libobjc.objc_msgSend)
+
+        view_ptr = int(widget.winId())
+        if not view_ptr:
+            return
+        ns_window = msg_id(ctypes.c_void_p(view_ptr), libobjc.sel_registerName(b"window"))
+        if not ns_window:
+            return
+
+        ns_string_cls = libobjc.objc_getClass(b"NSString")
+        ns_appearance_cls = libobjc.objc_getClass(b"NSAppearance")
+        if not ns_string_cls or not ns_appearance_cls:
+            return
+
+        name_bytes = b"NSAppearanceNameDarkAqua" if dark else b"NSAppearanceNameAqua"
+        ns_name = msg_id_cstr(
+            ns_string_cls,
+            libobjc.sel_registerName(b"stringWithUTF8String:"),
+            name_bytes,
+        )
+        if not ns_name:
+            return
+        ns_appearance = msg_id_id(
+            ns_appearance_cls,
+            libobjc.sel_registerName(b"appearanceNamed:"),
+            ns_name,
+        )
+        if ns_appearance:
+            msg_void_id(
+                ns_window,
+                libobjc.sel_registerName(b"setAppearance:"),
+                ns_appearance,
+            )
+    except Exception:
+        pass
+
+
 def apply_window_titlebar_theme(widget, dark: bool) -> None:
-    """Ask Windows 10/11 DWM to draw a dark or light native window title bar."""
-    if sys.platform != "win32" or widget is None:
+    """Sync native window title bar with Light/Dark theme on Windows 10/11 and macOS."""
+    if widget is None:
+        return
+    if sys.platform == "darwin":
+        _apply_macos_window_appearance(widget, dark)
+        return
+    if sys.platform != "win32":
         return
     try:
         hwnd = int(widget.winId())

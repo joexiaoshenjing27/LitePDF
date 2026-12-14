@@ -8,12 +8,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import List, Optional, Tuple
 
-from PySide6.QtCore import QPoint, QPointF, QRectF, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, QPoint, QPointF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import (
     QColor,
     QFont,
     QKeyEvent,
     QMouseEvent,
+    QNativeGestureEvent,
     QPainter,
     QPainterPath,
     QPaintEvent,
@@ -50,7 +51,7 @@ from commands import (
 )
 from i18n import tr
 from pdf_engine import PdfDocumentEngine
-from theme import get_palette, is_dark_theme
+from theme import default_cjk_font_family, get_palette, is_dark_theme
 
 
 @dataclass
@@ -620,7 +621,7 @@ class PdfCanvasView(QAbstractScrollArea):
         rect_vp = self.pdf_rect_to_viewport(
             annot.page_idx, annot.x, annot.y, annot.x + annot.width, annot.y + annot.height
         )
-        font = QFont("Microsoft YaHei")
+        font = QFont(default_cjk_font_family())
         font.setPixelSize(max(9, int(round(annot.font_size * self._zoom))))
         self._inline_editor.setFont(font)
         self._inline_editor.setStyleSheet(
@@ -954,7 +955,7 @@ class PdfCanvasView(QAbstractScrollArea):
         painter.drawText(btn_rect, Qt.AlignmentFlag.AlignCenter, cta_label)
 
         # Subtle keyboard shortcut & file-format capsule
-        chip_text = "Ctrl+O  ·  .pdf"
+        chip_text = "⌘O  ·  .pdf" if sys.platform == "darwin" else "Ctrl+O  ·  .pdf"
         chip_font = QFont(self.font())
         chip_font.setPixelSize(11)
         chip_font.setWeight(QFont.Weight.Medium)
@@ -1051,7 +1052,7 @@ class PdfCanvasView(QAbstractScrollArea):
             painter.setPen(QPen(QColor("#DC2626"), 1.5, Qt.PenStyle.DashLine))
             painter.drawRect(rect)
 
-        font = QFont("Microsoft YaHei")
+        font = QFont(default_cjk_font_family())
         font.setPixelSize(max(8, int(round(annot.font_size * self._zoom))))
         painter.setFont(font)
         painter.setPen(QColor(annot.color))
@@ -1074,13 +1075,29 @@ class PdfCanvasView(QAbstractScrollArea):
             painter.drawEllipse(right_h)
 
     # ------------------------------------------------------------------
-    # Qt Events: Wheel, Keyboard, Mouse
+    # Qt Events: Native Pinch Gesture, Wheel, Keyboard, Mouse
     # ------------------------------------------------------------------
+    def viewportEvent(self, event: QEvent) -> bool:
+        if event.type() == QEvent.Type.NativeGesture and isinstance(event, QNativeGestureEvent):
+            if event.gestureType() == Qt.NativeGestureType.ZoomNativeGesture:
+                factor = 1.0 + float(event.value())
+                if 0.5 <= factor <= 2.0 and factor != 1.0:
+                    self.set_zoom(
+                        self._zoom * factor,
+                        anchor_viewport_pos=event.position(),
+                        debounce=True,
+                    )
+                event.accept()
+                return True
+        return super().viewportEvent(event)
+
     def wheelEvent(self, event: QWheelEvent) -> None:
-        if event.modifiers() & Qt.KeyboardModifier.ControlModifier:
+        zoom_mods = Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.MetaModifier
+        if event.modifiers() & zoom_mods:
             delta = event.angleDelta().y()
             if delta != 0:
-                factor = 1.12 if delta > 0 else (1.0 / 1.12)
+                steps = max(-3.0, min(3.0, delta / 120.0))
+                factor = 1.12 ** steps
                 self.set_zoom(
                     self._zoom * factor,
                     anchor_viewport_pos=event.position(),
