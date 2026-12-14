@@ -143,7 +143,7 @@ jobs:
           chmod +x build_mac.sh
           ./build_mac.sh
 
-      - name: Verify LitePDF.app bundle & DMG integrity
+      - name: Verify LitePDF.app bundle, real Cocoa launch & DMG integrity
         working-directory: pdf_annotator
         run: |
           plutil -lint dist/LitePDF.app/Contents/Info.plist
@@ -151,6 +151,8 @@ jobs:
           test -f dist/LitePDF.app/Contents/Resources/app_icon.icns
           file dist/LitePDF.app/Contents/MacOS/LitePDF
           codesign --verify --deep --strict dist/LitePDF.app
+          LITEPDF_SMOKE_TEST=1 dist/LitePDF.app/Contents/MacOS/LitePDF sample_bilingual.pdf | tee /tmp/mac_smoke.log
+          grep -q "FROZEN_APP_SMOKE_OK" /tmp/mac_smoke.log
           hdiutil verify installer_output/LitePDF_*_macOS_x86_64.dmg
 
       - name: Upload macOS DMG (x86_64)
@@ -185,11 +187,13 @@ jobs:
           chmod +x build_mac.sh
           ./build_mac.sh
 
-      - name: Verify LitePDF.app bundle & DMG integrity
+      - name: Verify LitePDF.app bundle, real Cocoa launch & DMG integrity
         working-directory: pdf_annotator
         run: |
           plutil -lint dist/LitePDF.app/Contents/Info.plist
           codesign --verify --deep --strict dist/LitePDF.app
+          LITEPDF_SMOKE_TEST=1 dist/LitePDF.app/Contents/MacOS/LitePDF sample_bilingual.pdf | tee /tmp/mac_smoke_arm64.log
+          grep -q "FROZEN_APP_SMOKE_OK" /tmp/mac_smoke_arm64.log
           hdiutil verify installer_output/LitePDF_*_macOS_arm64.dmg
 
       - name: Upload macOS DMG (arm64)
@@ -222,17 +226,17 @@ jobs:
             ### Recommended Downloads
 
             #### Windows 10 / 11
-            - **`LitePDF_Setup_1.3.0.exe` (Windows Installer — Recommended)**: Creates Start Menu & Desktop shortcuts, registers `.pdf` Open With / Default App integration, includes a clean uninstaller, and **automatically upgrades existing installations in place while preserving language & theme preferences**.
+            - **`LitePDF_Setup_1.3.1.exe` (Windows Installer — Recommended)**: Creates Start Menu & Desktop shortcuts, registers `.pdf` Open With / Default App integration, includes a clean uninstaller, and **automatically upgrades existing installations in place while preserving language & theme preferences**.
             - **`LitePDF.exe` (Windows Portable)**: Zero-install single executable; double-click to run anywhere.
 
-            #### macOS 12+ (Monterey / Ventura / Sonoma / Sequoia)
-            - **`LitePDF_1.3.0_macOS_arm64.dmg` (Apple Silicon M1–M4 — Recommended)**: Native `LitePDF.app` bundle inside a drag-to-Applications disk image.
-            - **`LitePDF_1.3.0_macOS_x86_64.dmg` (Intel Mac)**: Native `LitePDF.app` bundle for Intel-based Macs.
+            #### macOS 12+ – macOS 27 (Monterey through Golden Gate)
+            - **`LitePDF_1.3.1_macOS_arm64.dmg` (Apple Silicon M1–M4 — Native, when attached)** / **`LitePDF_1.3.1_macOS_x86_64.dmg` (Intel & Apple Silicon via Rosetta 2)**: Drag `LitePDF.app` into `Applications`.
             - *First-launch note (unsigned open-source build)*: After dragging `LitePDF.app` to `Applications`, if macOS Gatekeeper warns on first launch, either open **System Settings → Privacy & Security → Open Anyway**, or run once in Terminal: `xattr -cr /Applications/LitePDF.app`.
 
-            ### Highlights in v1.3.0 (Full macOS Parity Release)
-            - **Full-Featured macOS Edition (Apple Silicon `arm64` + Intel `x86_64`)**: Complete feature parity with Windows—in-memory PDF engine, native `/Annots` + 1.5s atomic auto-save, 11 languages, Light (*Archival Studio*) & Dark (*Midnight Desk*) themes, resizable multi-page thumbnail sidebar with live annotations and undoable page reorder/rotate/delete, inline IME text boxes, Bezier pen/marker, character-accurate smart highlight, and vector eraser.
-            - **Native macOS Integration**: System top menu bar synced across all 11 languages, Finder **Open With** / double-click `.pdf` & Dock drop (`QFileOpenEvent`), MacBook trackpad **pinch-to-zoom** & smooth `⌘ + Scroll`, native `⌘` / `⇧⌘` shortcut badges (`⇧⌘Z` Redo, `⌘,` Settings), SF Pro / PingFang SC typography, Retina `.icns` app icon, and native `Aqua` / `DarkAqua` window title bar sync.
+            ### Fixed in v1.3.1
+            - **Fixed macOS Startup Crash (`EXC_BAD_ACCESS` on Launch)**: Replaced improper `CFUNCTYPE(...)(libobjc.objc_msgSend)` callback wrapping with `ctypes.cast(...)` in `theme.py` so 64-bit Objective-C `NSWindow*`/`NSAppearance*` pointers are never truncated to 32 bits on macOS (including macOS 27 Golden Gate).
+            - **Preserved Clean PyInstaller 6 Nested Framework Signatures**: Updated `build_mac.sh` to verify PyInstaller's bottom-up ad-hoc signature instead of overwriting nested Qt `.framework` bundles with deprecated `codesign --deep`.
+            - **Real Frozen `.app` Cocoa Launch Verification in CI**: Added an automated launch test (`LITEPDF_SMOKE_TEST=1`) that executes the packaged `dist/LitePDF.app/Contents/MacOS/LitePDF` directly against the macOS Cocoa WindowServer before publishing.
           files: |
             release_assets/LitePDF_Setup_*.exe
             release_assets/LitePDF.exe

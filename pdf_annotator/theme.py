@@ -944,26 +944,30 @@ def _apply_macos_window_appearance(widget, dark: bool) -> None:
             return
 
         # Ensure AppKit classes (NSAppearance) are loaded in the Objective-C runtime
-        ctypes.cdll.LoadLibrary("/System/Library/Frameworks/AppKit.framework/AppKit")
-        libobjc = ctypes.cdll.LoadLibrary("/usr/lib/libobjc.dylib")
+        ctypes.CDLL("/System/Library/Frameworks/AppKit.framework/AppKit")
+        libobjc = ctypes.CDLL("/usr/lib/libobjc.dylib")
         libobjc.objc_getClass.restype = ctypes.c_void_p
         libobjc.objc_getClass.argtypes = [ctypes.c_char_p]
         libobjc.sel_registerName.restype = ctypes.c_void_p
         libobjc.sel_registerName.argtypes = [ctypes.c_char_p]
 
-        # Explicit CFUNCTYPE casts are required on Apple Silicon (arm64) ABI.
-        msg_id = ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p)(
-            libobjc.objc_msgSend
+        # MUST use ctypes.cast (not CFUNCTYPE(...)(func_ptr)) so 64-bit pointers are never truncated.
+        msg_id = ctypes.cast(
+            libobjc.objc_msgSend,
+            ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p),
         )
-        msg_id_cstr = ctypes.CFUNCTYPE(
-            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_char_p
-        )(libobjc.objc_msgSend)
-        msg_id_id = ctypes.CFUNCTYPE(
-            ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p
-        )(libobjc.objc_msgSend)
-        msg_void_id = ctypes.CFUNCTYPE(
-            None, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p
-        )(libobjc.objc_msgSend)
+        msg_id_cstr = ctypes.cast(
+            libobjc.objc_msgSend,
+            ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_char_p),
+        )
+        msg_id_id = ctypes.cast(
+            libobjc.objc_msgSend,
+            ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p),
+        )
+        msg_void_id = ctypes.cast(
+            libobjc.objc_msgSend,
+            ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p),
+        )
 
         ns_window = msg_id(ctypes.c_void_p(view_ptr), libobjc.sel_registerName(b"window"))
         if not ns_window:

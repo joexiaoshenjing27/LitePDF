@@ -46,8 +46,14 @@ if [[ ! -d "$APP_BUNDLE" ]]; then
   exit 1
 fi
 
-echo "[3/4] Ad-hoc signing ${APP_BUNDLE} for Apple Silicon & macOS..."
-codesign --force --deep --sign - "$APP_BUNDLE"
+echo "[3/4] Verifying/applying ad-hoc code signature on ${APP_BUNDLE}..."
+if ! codesign --verify --deep --strict "$APP_BUNDLE" >/dev/null 2>&1; then
+  # Sign nested Mach-O binaries bottom-up instead of deprecated --deep re-signing.
+  find "$APP_BUNDLE/Contents" -type f \( -name "*.dylib" -o -name "*.so" \) -exec codesign --force --sign - {} \;
+  find "$APP_BUNDLE/Contents/Frameworks" -maxdepth 2 -type d -name "*.framework" -exec codesign --force --sign - {} \; 2>/dev/null || true
+  codesign --force --sign - "$APP_BUNDLE/Contents/MacOS/LitePDF"
+  codesign --force --sign - "$APP_BUNDLE"
+fi
 codesign --verify --deep --strict "$APP_BUNDLE"
 
 echo "[4/4] Packaging drag-to-Applications DMG..."

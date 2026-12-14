@@ -25,7 +25,7 @@ python3 -m venv .venv
 
 Double-click `build_installer.bat` inside `pdf_annotator/`. When finished, the standard Windows installer will be highlighted automatically at:
 
-`pdf_annotator\installer_output\LitePDF_Setup_1.3.0.exe`
+`pdf_annotator\installer_output\LitePDF_Setup_1.3.1.exe`
 
 To build a portable standalone executable only (`dist\LitePDF.exe`), double-click `build_exe.bat`.
 
@@ -38,7 +38,7 @@ chmod +x build_mac.sh
 ./build_mac.sh
 ```
 
-Outputs `pdf_annotator/installer_output/LitePDF_1.3.0_macOS_<arch>.dmg`.
+Outputs `pdf_annotator/installer_output/LitePDF_1.3.1_macOS_<arch>.dmg`.
 
 ## Keyboard Shortcuts
 

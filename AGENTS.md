@@ -46,7 +46,7 @@ cd pdf_annotator
 pip install -r requirements.txt
 python main.py sample_bilingual.pdf
 
-# Build standalone EXE + Windows Setup Installer (outputs installer_output\LitePDF_Setup_1.3.0.exe)
+# Build standalone EXE + Windows Setup Installer (outputs installer_output\LitePDF_Setup_1.3.1.exe)
 .\build_installer.bat
 
 # Build native macOS .app + .dmg (on macOS 12+ Apple Silicon or Intel)

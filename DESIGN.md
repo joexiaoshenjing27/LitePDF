@@ -1,5 +1,5 @@
 # Design System: LitePDF
-**Project ID:** Local Desktop Design System (LitePDF v1.3.0 · PySide6 / Qt6 · Windows & macOS · Stitch-Ready Specification)
+**Project ID:** Local Desktop Design System (LitePDF v1.3.1 · PySide6 / Qt6 · Windows & macOS · Stitch-Ready Specification)
 
 > *Note: LitePDF is a native desktop application for Windows and macOS built with Python 3.10+, PySide6 (Qt6), and PyMuPDF rather than a remote Stitch cloud project. This semantic design system is synthesized directly from LitePDF's live design tokens and serves both as the repository's visual source of truth and as a Stitch-ready specification for generating consistent future screens, dialogs, and companion surfaces.*
 

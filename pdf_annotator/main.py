@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import ctypes
+import os
 import sys
 from pathlib import Path
 from typing import Optional
 
-from PySide6.QtCore import QEvent, QRectF, QSettings, Qt
+from PySide6.QtCore import QEvent, QRectF, QSettings, Qt, QTimer
 from PySide6.QtGui import (
     QAction,
     QCloseEvent,
@@ -70,7 +71,7 @@ from toolbar import TopToolBar
 try:
     from __init__ import __version__ as APP_VERSION
 except Exception:
-    APP_VERSION = "1.3.0"
+    APP_VERSION = "1.3.1"
 
 
 def _get_resource_path(rel_path: str) -> Path:
@@ -979,6 +980,18 @@ def main() -> int:
     app.attach_main_window(window)
     window.show()
     apply_window_titlebar_theme(window, is_dark_theme())
+
+    if os.environ.get("LITEPDF_SMOKE_TEST") == "1":
+        def _finish_smoke() -> None:
+            orig_dark = is_dark_theme()
+            apply_window_titlebar_theme(window, not orig_dark)
+            apply_window_titlebar_theme(window, orig_dark)
+            print("FROZEN_APP_SMOKE_OK", flush=True)
+            window.close()
+            app.quit()
+
+        QTimer.singleShot(600, _finish_smoke)
+
     return app.exec()
 
 
