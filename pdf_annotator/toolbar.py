@@ -38,6 +38,7 @@ from icons import (
     icon_select,
     icon_settings,
     icon_sidebar,
+    icon_status_dot,
     icon_text,
     icon_undo,
     icon_zoom_in,
@@ -59,25 +60,25 @@ class StylePopover(QWidget):
         self.setFixedWidth(336)
 
         outer = QVBoxLayout(self)
-        outer.setContentsMargins(10, 6, 10, 14)
+        outer.setContentsMargins(12, 8, 12, 16)
         outer.setSpacing(0)
 
         self._card = QFrame(self)
         self._card.setObjectName("StylePopover")
         self._shadow = QGraphicsDropShadowEffect(self._card)
-        self._shadow.setBlurRadius(22)
-        self._shadow.setOffset(0, 6)
+        self._shadow.setBlurRadius(20)
+        self._shadow.setOffset(0, 4)
         self._card.setGraphicsEffect(self._shadow)
         outer.addWidget(self._card)
 
         root = QVBoxLayout(self._card)
-        root.setContentsMargins(14, 12, 14, 12)
+        root.setContentsMargins(16, 16, 16, 16)
         root.setSpacing(12)
 
         self.pen_row = QWidget(self._card)
         pen_layout = QHBoxLayout(self.pen_row)
         pen_layout.setContentsMargins(0, 0, 0, 0)
-        pen_layout.setSpacing(6)
+        pen_layout.setSpacing(4)
 
         self.solid_btn = self._make_subtool_btn(tr("pen"), tr("pen_tip"), icon_pen("#EF4444"))
         self.solid_btn.clicked.connect(lambda: self.pen_subtype_selected.emit(ToolType.PEN_SOLID.value))
@@ -101,7 +102,7 @@ class StylePopover(QWidget):
         self.color_row_widget = QWidget(self._card)
         color_row = QHBoxLayout(self.color_row_widget)
         color_row.setContentsMargins(0, 0, 0, 0)
-        color_row.setSpacing(10)
+        color_row.setSpacing(8)
         self._color_buttons: Dict[str, QPushButton] = {}
         for _name, hex_code in PRESET_COLORS:
             btn = QPushButton()
@@ -126,7 +127,8 @@ class StylePopover(QWidget):
         self.width_slider.setValue(3)
         self.width_slider.valueChanged.connect(self._on_slider_changed)
         self.width_value_label = QLabel("3px")
-        self.width_value_label.setFixedWidth(36)
+        self.width_value_label.setObjectName("MonoLabel")
+        self.width_value_label.setFixedWidth(40)
         self.width_value_label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         width_row.addWidget(self.width_title)
         width_row.addWidget(self.width_slider, 1)
@@ -298,10 +300,10 @@ class TopToolBar(QFrame):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("TopToolBar")
-        self.setFixedHeight(52)
+        self.setFixedHeight(48)
 
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(10, 6, 10, 6)
+        layout.setContentsMargins(12, 8, 12, 8)
         layout.setSpacing(4)
 
         # 1. Sidebar toggle, File open & Save As
@@ -313,7 +315,7 @@ class TopToolBar(QFrame):
         self.sidebar_btn.setObjectName("SidebarToggle")
         self.sidebar_btn.setIcon(icon_sidebar())
         self.sidebar_btn.setIconSize(QSize(18, 18))
-        self.sidebar_btn.setFixedSize(30, 30)
+        self.sidebar_btn.setFixedSize(32, 32)
         self.sidebar_btn.setCheckable(True)
         self.sidebar_btn.setEnabled(False)
         self.sidebar_btn.clicked.connect(self._on_sidebar_btn_clicked)
@@ -322,7 +324,7 @@ class TopToolBar(QFrame):
         self.open_btn = QToolButton()
         self.open_btn.setIcon(icon_open())
         self.open_btn.setIconSize(QSize(18, 18))
-        self.open_btn.setFixedHeight(30)
+        self.open_btn.setFixedHeight(32)
         self.open_btn.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         self.open_btn.clicked.connect(self.open_requested.emit)
         file_group.addWidget(self.open_btn)
@@ -330,7 +332,7 @@ class TopToolBar(QFrame):
         self.save_as_btn = QToolButton()
         self.save_as_btn.setIcon(icon_save_as())
         self.save_as_btn.setIconSize(QSize(18, 18))
-        self.save_as_btn.setFixedHeight(30)
+        self.save_as_btn.setFixedHeight(32)
         self.save_as_btn.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         self.save_as_btn.clicked.connect(self.save_as_requested.emit)
         file_group.addWidget(self.save_as_btn)
@@ -346,7 +348,7 @@ class TopToolBar(QFrame):
         self.undo_btn = QToolButton()
         self.undo_btn.setIcon(icon_undo())
         self.undo_btn.setIconSize(QSize(18, 18))
-        self.undo_btn.setFixedSize(30, 30)
+        self.undo_btn.setFixedSize(32, 32)
         self.undo_btn.setEnabled(False)
         self.undo_btn.clicked.connect(self.undo_requested.emit)
         history_group.addWidget(self.undo_btn)
@@ -354,7 +356,7 @@ class TopToolBar(QFrame):
         self.redo_btn = QToolButton()
         self.redo_btn.setIcon(icon_redo())
         self.redo_btn.setIconSize(QSize(18, 18))
-        self.redo_btn.setFixedSize(30, 30)
+        self.redo_btn.setFixedSize(32, 32)
         self.redo_btn.setEnabled(False)
         self.redo_btn.clicked.connect(self.redo_requested.emit)
         history_group.addWidget(self.redo_btn)
@@ -362,12 +364,12 @@ class TopToolBar(QFrame):
 
         layout.addWidget(self._make_divider())
 
-        # 3. Tool segmented control + Style pill
+        # 3. Tool segmented control + Style button
         self.tool_segmented = QFrame(self)
         self.tool_segmented.setObjectName("ToolSegmentedControl")
         self.tool_segmented.setFixedHeight(32)
         seg_layout = QHBoxLayout(self.tool_segmented)
-        seg_layout.setContentsMargins(3, 3, 3, 3)
+        seg_layout.setContentsMargins(2, 2, 2, 2)
         seg_layout.setSpacing(2)
 
         self.tool_group = QButtonGroup(self)
@@ -382,7 +384,7 @@ class TopToolBar(QFrame):
             btn = QToolButton()
             btn.setIcon(ic)
             btn.setIconSize(QSize(18, 18))
-            btn.setFixedHeight(26)
+            btn.setFixedHeight(28)
             btn.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
             btn.setCheckable(True)
             if tool_id == "pen":
@@ -399,8 +401,8 @@ class TopToolBar(QFrame):
         self.style_btn = QToolButton()
         self.style_btn.setObjectName("StyleButton")
         self.style_btn.setIcon(icon_color_dot("#EF4444"))
-        self.style_btn.setIconSize(QSize(15, 15))
-        self.style_btn.setFixedHeight(30)
+        self.style_btn.setIconSize(QSize(16, 16))
+        self.style_btn.setFixedHeight(32)
         self.style_btn.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         self.style_btn.clicked.connect(self._toggle_style_popover)
         layout.addWidget(self.style_btn)
@@ -420,13 +422,14 @@ class TopToolBar(QFrame):
         self.zoom_out_btn = QToolButton()
         self.zoom_out_btn.setIcon(icon_zoom_out())
         self.zoom_out_btn.setIconSize(QSize(18, 18))
-        self.zoom_out_btn.setFixedSize(30, 30)
+        self.zoom_out_btn.setFixedSize(32, 32)
         self.zoom_out_btn.clicked.connect(self.zoom_out_requested.emit)
         zoom_group.addWidget(self.zoom_out_btn)
 
         self.zoom_combo = ChevronComboBox()
+        self.zoom_combo.setObjectName("ZoomCombo")
         self.zoom_combo.setAttribute(Qt.WidgetAttribute.WA_MacShowFocusRect, False)
-        self.zoom_combo.setFixedSize(72, 30)
+        self.zoom_combo.setFixedSize(72, 32)
         for preset in self.ZOOM_PRESETS:
             self.zoom_combo.addItem(f"{int(preset * 100)}%", preset)
         self.zoom_combo.setCurrentIndex(2)
@@ -436,56 +439,57 @@ class TopToolBar(QFrame):
         self.zoom_in_btn = QToolButton()
         self.zoom_in_btn.setIcon(icon_zoom_in())
         self.zoom_in_btn.setIconSize(QSize(18, 18))
-        self.zoom_in_btn.setFixedSize(30, 30)
+        self.zoom_in_btn.setFixedSize(32, 32)
         self.zoom_in_btn.clicked.connect(self.zoom_in_requested.emit)
         zoom_group.addWidget(self.zoom_in_btn)
 
         self.fit_width_btn = QToolButton()
         self.fit_width_btn.setIcon(icon_fit_width())
         self.fit_width_btn.setIconSize(QSize(18, 18))
-        self.fit_width_btn.setFixedSize(30, 30)
+        self.fit_width_btn.setFixedSize(32, 32)
         self.fit_width_btn.clicked.connect(self.fit_width_requested.emit)
         zoom_group.addWidget(self.fit_width_btn)
 
         self.fit_page_btn = QToolButton()
         self.fit_page_btn.setIcon(icon_fit_page())
         self.fit_page_btn.setIconSize(QSize(18, 18))
-        self.fit_page_btn.setFixedSize(30, 30)
+        self.fit_page_btn.setFixedSize(32, 32)
         self.fit_page_btn.clicked.connect(self.fit_page_requested.emit)
         zoom_group.addWidget(self.fit_page_btn)
         layout.addLayout(zoom_group)
 
         layout.addWidget(self._make_divider())
 
-        # 5. Cohesive Page pill
+        # 5. Cohesive Page indicator
         self.page_pill = QFrame(self)
         self.page_pill.setObjectName("PagePill")
-        self.page_pill.setFixedHeight(30)
+        self.page_pill.setFixedHeight(32)
         page_layout = QHBoxLayout(self.page_pill)
-        page_layout.setContentsMargins(8, 0, 10, 0)
+        page_layout.setContentsMargins(8, 0, 8, 0)
         page_layout.setSpacing(2)
 
         self.page_input = QLineEdit("0")
         self.page_input.setObjectName("PageInput")
         self.page_input.setAttribute(Qt.WidgetAttribute.WA_MacShowFocusRect, False)
-        self.page_input.setFixedWidth(34)
+        self.page_input.setFixedWidth(36)
         self.page_input.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.page_input.setValidator(QIntValidator(1, 99999, self))
         self.page_input.returnPressed.connect(self._on_page_input_commit)
         page_layout.addWidget(self.page_input)
 
         self.page_total_label = QLabel("/ 0")
-        self.page_total_label.setObjectName("MutedLabel")
+        self.page_total_label.setObjectName("MonoLabel")
         page_layout.addWidget(self.page_total_label)
         layout.addWidget(self.page_pill)
 
         layout.addStretch(1)
 
-        # 6. Right-side save status badge & Settings gear button
+        # 6. Right-side quiet live status indicator & Settings gear button
         self.save_badge = QPushButton()
         self.save_badge.setObjectName("SaveBadge")
         self.save_badge.setFlat(True)
-        self.save_badge.setFixedHeight(26)
+        self.save_badge.setIconSize(QSize(10, 10))
+        self.save_badge.setFixedHeight(28)
         self.save_badge.setCursor(Qt.CursorShape.ArrowCursor)
         self.save_badge.clicked.connect(self._on_save_badge_clicked)
         layout.addWidget(self.save_badge)
@@ -494,7 +498,7 @@ class TopToolBar(QFrame):
         self.settings_btn.setIcon(icon_settings())
         self.zoom_combo.update()
         self.settings_btn.setIconSize(QSize(18, 18))
-        self.settings_btn.setFixedSize(30, 30)
+        self.settings_btn.setFixedSize(32, 32)
         self.settings_btn.clicked.connect(self.settings_requested.emit)
         layout.addWidget(self.settings_btn)
 
@@ -586,8 +590,7 @@ class TopToolBar(QFrame):
 
     def _segment_stroke_colors(self) -> tuple[str, str]:
         pal = get_palette()
-        active_tint = "#5AC8FA" if is_dark_theme() else "#0066CC"
-        return active_tint, pal.text_secondary
+        return pal.accent, pal.text_secondary
 
     def set_active_tool(self, tool: ToolType, color: str, width: float) -> None:
         self._active_tool = tool
@@ -722,8 +725,15 @@ class TopToolBar(QFrame):
 
     def set_save_status(self, text: str, state: str = "idle") -> None:
         self._save_state = state
-        display_text = text if text.startswith("● ") else f"● {text}"
-        self.save_badge.setText(display_text)
+        clean_text = text.lstrip("● ").strip()
+        pal = get_palette()
+        dot_color = {
+            "saved": pal.status_saved,
+            "saving": pal.status_saving,
+            "error": pal.status_error,
+        }.get(state, pal.text_secondary)
+        self.save_badge.setIcon(icon_status_dot(dot_color))
+        self.save_badge.setText(clean_text)
         self.save_badge.setProperty("state", state)
         self.save_badge.setCursor(
             Qt.CursorShape.PointingHandCursor

@@ -36,7 +36,7 @@ from annotations import (
 )
 from i18n import tr
 from pdf_engine import PdfDocumentEngine
-from theme import default_cjk_font_family, get_palette, is_dark_theme
+from theme import default_cjk_font_family, default_mono_font_family, get_palette, is_dark_theme
 
 
 @dataclass(frozen=True)
@@ -57,14 +57,14 @@ class ThumbnailGridView(QAbstractScrollArea):
     page_rotate_requested = Signal(int, int)  # (page_idx, delta_deg: +90 | -90)
     page_delete_requested = Signal(int)
 
-    CELL_W = 164.0
-    CELL_H = 204.0
+    CELL_W = 160.0
+    CELL_H = 200.0
     GAP_X = 12.0
     GAP_Y = 12.0
-    PAD_X = 14.0
-    PAD_Y = 14.0
+    PAD_X = 16.0
+    PAD_Y = 16.0
     SHEET_MAX_W = 132.0
-    SHEET_MAX_H = 158.0
+    SHEET_MAX_H = 160.0
     DRAG_THRESHOLD_PX = 6.0
 
     def __init__(
@@ -324,23 +324,24 @@ class ThumbnailGridView(QAbstractScrollArea):
         if is_dragged:
             painter.setOpacity(0.45)
 
-        # Card halo backdrop
+        # Card halo backdrop (8px nested container radius)
         if is_active:
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(pal.accent_tint))
-            painter.drawRoundedRect(cell_vp, 10.0, 10.0)
+            painter.drawRoundedRect(cell_vp, 8.0, 8.0)
         elif is_hovered:
-            hover_fill = QColor(255, 255, 255, 16) if dark else QColor(0, 0, 0, 12)
+            hover_fill = QColor(255, 255, 255, 16) if dark else QColor(28, 27, 26, 10)
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(hover_fill)
-            painter.drawRoundedRect(cell_vp, 10.0, 10.0)
+            painter.drawRoundedRect(cell_vp, 8.0, 8.0)
 
-        # Whisper-soft 2-layer shadow behind mini white paper sheet
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(*pal.page_shadow_outer))
-        painter.drawRoundedRect(sheet_vp.translated(0.0, 2.5).adjusted(-1.5, -0.5, 1.5, 2.0), 3.0, 3.0)
-        painter.setBrush(QColor(*pal.page_shadow_inner))
-        painter.drawRoundedRect(sheet_vp.translated(0.0, 1.0).adjusted(-0.5, 0.0, 0.5, 1.0), 2.0, 2.0)
+        # Quiet neutral paper shadow on light desk; hairline rim on dark desk
+        if not dark:
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(*pal.page_shadow_outer))
+            painter.drawRoundedRect(sheet_vp.translated(0.0, 2.0).adjusted(-1.0, 0.0, 1.0, 1.5), 3.0, 3.0)
+            painter.setBrush(QColor(*pal.page_shadow_inner))
+            painter.drawRoundedRect(sheet_vp.translated(0.0, 1.0), 2.0, 2.0)
 
         # Crisp pure-white archival mini paper
         painter.fillRect(sheet_vp, QColor("#FFFFFF"))
@@ -364,17 +365,17 @@ class ThumbnailGridView(QAbstractScrollArea):
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.drawRect(sheet_vp)
 
-        # Centered page number pill
+        # Centered tabular monospace page number
         num_text = str(idx + 1)
-        font = QFont(self.font())
+        font = QFont(default_mono_font_family())
         font.setPixelSize(11)
-        font.setWeight(QFont.Weight.DemiBold if is_active else QFont.Weight.Medium)
+        font.setWeight(QFont.Weight.DemiBold if is_active else QFont.Weight.Normal)
         painter.setFont(font)
 
         if is_active:
             tw = float(painter.fontMetrics().horizontalAdvance(num_text))
-            pw = max(26.0, tw + 16.0)
-            ph = 19.0
+            pw = max(24.0, tw + 12.0)
+            ph = 20.0
             pill = QRectF(
                 label_vp.center().x() - pw * 0.5,
                 label_vp.center().y() - ph * 0.5,
@@ -383,7 +384,7 @@ class ThumbnailGridView(QAbstractScrollArea):
             )
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(pal.accent))
-            painter.drawRoundedRect(pill, 9.5, 9.5)
+            painter.drawRoundedRect(pill, 4.0, 4.0)
             painter.setPen(QColor(pal.accent_text))
             painter.drawText(pill, Qt.AlignmentFlag.AlignCenter, num_text)
         else:
@@ -634,9 +635,9 @@ class ThumbnailSidebar(QFrame):
 
         header = QFrame(self)
         header.setObjectName("SidebarHeader")
-        header.setFixedHeight(34)
+        header.setFixedHeight(36)
         h_layout = QHBoxLayout(header)
-        h_layout.setContentsMargins(14, 0, 12, 0)
+        h_layout.setContentsMargins(16, 0, 16, 0)
         h_layout.setSpacing(8)
 
         self.title_label = QLabel(tr("sidebar_pages"), header)
@@ -644,8 +645,8 @@ class ThumbnailSidebar(QFrame):
         self.count_pill = QLabel("0", header)
         self.count_pill.setObjectName("SidebarCountPill")
         h_layout.addWidget(self.title_label)
-        h_layout.addWidget(self.count_pill)
         h_layout.addStretch(1)
+        h_layout.addWidget(self.count_pill)
         root.addWidget(header)
 
         self.grid = ThumbnailGridView(engine, store, self)

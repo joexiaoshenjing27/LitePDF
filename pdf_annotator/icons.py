@@ -33,7 +33,7 @@ def _make_icon(draw_fn: Callable[[QPainter], None], size: int = 20) -> QIcon:
     return QIcon(pm)
 
 
-def _pen(color: Optional[QColor] = None, width: float = 1.65) -> QPen:
+def _pen(color: Optional[QColor] = None, width: float = 1.5) -> QPen:
     return QPen(
         color if color is not None else _stroke_color(),
         width,
@@ -135,18 +135,30 @@ def icon_select(stroke_color: Optional[str] = None) -> QIcon:
 
 
 def icon_text(accent_color: Optional[str] = None, stroke_color: Optional[str] = None) -> QIcon:
+    """Crisp 1.5px geometric vector T glyph matching the full icon set stroke."""
     def draw(p: QPainter) -> None:
         p.setPen(_pen(QColor(stroke_color) if stroke_color else None))
         p.setBrush(Qt.BrushStyle.NoBrush)
-        # Subtle dashed text box corner frame + crisp "A"
-        font = QFont(default_ui_font_family())
-        font.setPixelSize(14)
-        font.setBold(True)
-        p.setFont(font)
-        p.drawText(QRectF(2, 2, 20, 17), Qt.AlignmentFlag.AlignCenter, "A")
+        # Top serif bar with subtle downward terminals
+        p.drawLine(QPointF(5.5, 5.0), QPointF(18.5, 5.0))
+        p.drawLine(QPointF(5.5, 5.0), QPointF(5.5, 7.2))
+        p.drawLine(QPointF(18.5, 5.0), QPointF(18.5, 7.2))
+        # Vertical stem + subtle foot
+        p.drawLine(QPointF(12.0, 5.0), QPointF(12.0, 17.0))
+        p.drawLine(QPointF(9.5, 17.0), QPointF(14.5, 17.0))
         _draw_accent_bar(p, accent_color or stroke_color or get_palette().icon_stroke)
 
     return _make_icon(draw)
+
+
+def icon_status_dot(hex_color: str) -> QIcon:
+    """Crisp 6px live status indicator dot on a 12px HiDPI canvas."""
+    def draw(p: QPainter) -> None:
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(hex_color))
+        p.drawEllipse(QRectF(6.0, 6.0, 12.0, 12.0))
+
+    return _make_icon(draw, size=12)
 
 
 def icon_pen(accent_color: Optional[str] = "#EF4444", stroke_color: Optional[str] = None) -> QIcon:

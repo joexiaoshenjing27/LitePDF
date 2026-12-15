@@ -71,7 +71,7 @@ from toolbar import TopToolBar
 try:
     from __init__ import __version__ as APP_VERSION
 except Exception:
-    APP_VERSION = "1.3.1"
+    APP_VERSION = "1.3.2"
 
 
 def _get_resource_path(rel_path: str) -> Path:
@@ -152,11 +152,11 @@ class ThemePreviewCard(QPushButton):
         p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
 
         w = float(self.width())
-        preview_rect = QRectF(12.0, 10.0, w - 24.0, 68.0)
+        preview_rect = QRectF(8.0, 8.0, w - 16.0, 68.0)
 
         p.save()
         clip = QPainterPath()
-        clip.addRoundedRect(preview_rect, 7.0, 7.0)
+        clip.addRoundedRect(preview_rect, 4.0, 4.0)
         p.setClipPath(clip)
 
         # Mini desk surface
@@ -197,28 +197,28 @@ class ThemePreviewCard(QPushButton):
         p.drawRoundedRect(QRectF(sheet_x + 8, sheet_rect.y() + 31, sheet_w * 0.48, 3.0), 1.5, 1.5)
         p.restore()
 
-        # Preview frame border
+        # Preview frame border (nested radius 4px inside 8px card)
         p.setPen(QPen(QColor(pal.page_border), 1.0))
         p.setBrush(Qt.BrushStyle.NoBrush)
-        p.drawRoundedRect(preview_rect, 7.0, 7.0)
+        p.drawRoundedRect(preview_rect, 4.0, 4.0)
 
         # Label underneath
         lbl_font = QFont(self.font())
         lbl_font.setPixelSize(12)
         lbl_font.setWeight(
-            QFont.Weight.DemiBold if self.isChecked() else QFont.Weight.Medium
+            QFont.Weight.Medium if self.isChecked() else QFont.Weight.Normal
         )
         p.setFont(lbl_font)
         p.setPen(QColor(cur_pal.accent if self.isChecked() else cur_pal.text_primary))
         p.drawText(
-            QRectF(8.0, 82.0, w - 16.0, 22.0),
+            QRectF(8.0, 80.0, w - 16.0, 24.0),
             Qt.AlignmentFlag.AlignCenter,
             self._label_text,
         )
 
 
 class SettingsDialog(QDialog):
-    """macOS-inspired grouped Settings dialog with visual Light/Dark theme cards & 11 languages."""
+    """Grouped Settings dialog on a 4px grid with visual Light/Dark theme cards & 11 languages."""
 
     def __init__(
         self, on_language_changed, on_theme_changed, parent: QWidget | None = None
@@ -226,16 +226,16 @@ class SettingsDialog(QDialog):
         super().__init__(parent)
         self._on_language_changed = on_language_changed
         self._on_theme_changed = on_theme_changed
-        self.setFixedWidth(404)
+        self.setFixedWidth(416)
 
         root = QVBoxLayout(self)
-        root.setContentsMargins(18, 16, 18, 16)
-        root.setSpacing(14)
+        root.setContentsMargins(20, 20, 20, 20)
+        root.setSpacing(16)
 
         # Compact brand identity header
         brand_row = QHBoxLayout()
-        brand_row.setContentsMargins(2, 0, 2, 0)
-        brand_row.setSpacing(10)
+        brand_row.setContentsMargins(0, 0, 0, 0)
+        brand_row.setSpacing(12)
         icon_lbl = QLabel(self)
         icon_path = _get_resource_path("assets/app_icon.png")
         if icon_path.is_file():
@@ -267,8 +267,8 @@ class SettingsDialog(QDialog):
         appearance_box = QFrame(self)
         appearance_box.setObjectName("SettingsSection")
         app_layout = QVBoxLayout(appearance_box)
-        app_layout.setContentsMargins(14, 12, 14, 14)
-        app_layout.setSpacing(10)
+        app_layout.setContentsMargins(16, 16, 16, 16)
+        app_layout.setSpacing(12)
 
         self.theme_label = QLabel()
         self.theme_label.setObjectName("SettingsSectionTitle")
@@ -294,7 +294,7 @@ class SettingsDialog(QDialog):
         lang_box = QFrame(self)
         lang_box.setObjectName("SettingsSection")
         lang_layout = QHBoxLayout(lang_box)
-        lang_layout.setContentsMargins(14, 12, 14, 12)
+        lang_layout.setContentsMargins(16, 16, 16, 16)
         lang_layout.setSpacing(12)
 
         self.lang_label = QLabel()

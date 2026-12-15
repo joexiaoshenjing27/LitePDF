@@ -226,19 +226,20 @@ jobs:
             ### Recommended Downloads
 
             #### Windows 10 / 11
-            - **`LitePDF_Setup_1.3.1.exe` (Windows Installer — Recommended)**: Creates Start Menu & Desktop shortcuts, registers `.pdf` Open With / Default App integration, includes a clean uninstaller, and **automatically upgrades existing installations in place while preserving language & theme preferences**.
-            - **`LitePDF.exe` (Windows Portable)**: Zero-install single executable; double-click to run anywhere.
+            - **`LitePDF_Setup_1.3.2.exe` (Windows Installer — Recommended)**: Creates Start Menu & Desktop shortcuts, registers `.pdf` Open With / Default App integration, includes a clean uninstaller, and **automatically upgrades existing installations in place while preserving language & theme preferences**.
+            - **`LitePDF.exe` (Windows Portable)**: Zero-install single executable; double-click to run directly.
 
             #### macOS 12+ – macOS 27 (Monterey through Golden Gate)
-            - **`LitePDF_1.3.1_macOS_M-Series_arm64.dmg` (Apple Silicon M1 / M2 / M3 / M4+ — Recommended)**
-            - **`LitePDF_1.3.1_macOS_Intel_x86_64.dmg` (Intel Mac)**
+            - **`LitePDF_1.3.2_macOS_M-Series_arm64.dmg` (Apple Silicon M1 / M2 / M3 / M4+ — Recommended)**: Native M-series build, zero Rosetta 2 required.
+            - **`LitePDF_1.3.2_macOS_Intel_x86_64.dmg` (Intel Mac)**: Native Intel build (also runs on Apple Silicon via Rosetta 2).
             - Drag `LitePDF.app` into `Applications`.
             - *First-launch note (unsigned open-source build)*: After dragging `LitePDF.app` to `Applications`, if macOS Gatekeeper warns on first launch, either open **System Settings → Privacy & Security → Open Anyway**, or run once in Terminal: `xattr -cr /Applications/LitePDF.app`.
 
-            ### Fixed in v1.3.1
-            - **Fixed macOS Startup Crash (`EXC_BAD_ACCESS` on Launch)**: Replaced improper `CFUNCTYPE(...)(libobjc.objc_msgSend)` callback wrapping with `ctypes.cast(...)` in `theme.py` so 64-bit Objective-C `NSWindow*`/`NSAppearance*` pointers are never truncated to 32 bits on macOS (including macOS 27 Golden Gate).
-            - **Preserved Clean PyInstaller 6 Nested Framework Signatures**: Updated `build_mac.sh` to verify PyInstaller's bottom-up ad-hoc signature instead of overwriting nested Qt `.framework` bundles with deprecated `codesign --deep`.
-            - **Real Frozen `.app` Cocoa Launch Verification in CI**: Added an automated launch test (`LITEPDF_SMOKE_TEST=1`) that executes the packaged `dist/LitePDF.app/Contents/MacOS/LitePDF` directly against the macOS Cocoa WindowServer before publishing.
+            ### Refined in v1.3.2 (`/unslop` Editorial Craft Pass)
+            - **Strict 4px Spacing Grid & Nested Radius Ladder (`12 / 8 / 6 / 4`)**: Eliminated off-grid padding, inconsistent control heights, and 10 drifting corner radii across the toolbar, sidebar, style popover, and Settings dialog.
+            - **Archival Stone & Matte Graphite Surfaces**: Calibrated Light mode to a warm archival stone desk (`#ECEBE7`) that frames pure-white PDF sheets cleanly, and Dark mode to quiet matte graphite surface steps (`#131315` / `#18181B` / `#1C1C20`) with crisp 1px hairlines instead of heavy black shadows.
+            - **Quiet Live Status Dot & Tabular Monospace Numerals**: Replaced loud green/amber/red save pills and count capsules with a 6px semantic status dot + muted text and tabular monospace figures for zoom, page counters, stroke width, and version metadata.
+            - **Unified 1.5px Vector Icons & Archival Empty-State Vignette**: Unified every icon to a 1.5px stroke (including a new geometric vector `T` text tool icon) and replaced the generic empty-state card with a miniature annotated PDF desk vignette + tactile hardware keycaps (`Ctrl` `O` / `⌘` `O`).
           files: |
             release_assets/**/LitePDF_Setup_*.exe
             release_assets/**/LitePDF.exe

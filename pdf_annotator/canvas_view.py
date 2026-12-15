@@ -51,7 +51,7 @@ from commands import (
 )
 from i18n import tr
 from pdf_engine import PdfDocumentEngine
-from theme import default_cjk_font_family, get_palette, is_dark_theme
+from theme import default_cjk_font_family, default_mono_font_family, get_palette, is_dark_theme
 
 
 @dataclass
@@ -806,16 +806,17 @@ class PdfCanvasView(QAbstractScrollArea):
             banner_w,
             banner_h,
         )
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(*pal.page_shadow_outer))
-        painter.drawRoundedRect(banner_rect.translated(0, 5).adjusted(-2, -1, 2, 3), 16.0, 16.0)
+        if not is_dark_theme():
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(*pal.page_shadow_outer))
+            painter.drawRoundedRect(banner_rect.translated(0, 4).adjusted(-2, -1, 2, 2), 14.0, 14.0)
         painter.setPen(QPen(QColor(pal.accent), 1.5))
         painter.setBrush(QColor(pal.empty_card_bg))
-        painter.drawRoundedRect(banner_rect, 14.0, 14.0)
+        painter.drawRoundedRect(banner_rect, 12.0, 12.0)
 
         font = QFont(self.font())
         font.setPixelSize(14)
-        font.setWeight(QFont.Weight.DemiBold)
+        font.setWeight(QFont.Weight.Medium)
         painter.setFont(font)
         painter.setPen(QColor(pal.text_primary))
         painter.drawText(
@@ -826,93 +827,96 @@ class PdfCanvasView(QAbstractScrollArea):
 
     def _paint_empty_state(self, painter: QPainter) -> None:
         pal = get_palette()
+        dark = is_dark_theme()
         vp = self.viewport().rect()
-        card_w = min(404.0, max(280.0, float(vp.width()) - 48.0))
-        card_h = 264.0
+        card_w = min(420.0, max(288.0, float(vp.width()) - 48.0))
+        card_h = 280.0
         cx = (vp.width() - card_w) * 0.5
-        cy = max(24.0, (vp.height() - card_h) * 0.45)
+        cy = max(24.0, (vp.height() - card_h) * 0.44)
         card_rect = QRectF(cx, cy, card_w, card_h)
 
-        # 3-layer diffused card shadow & hairline surface (accent dashed frame on PDF drag-hover)
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(*pal.page_shadow_ambient))
-        painter.drawRoundedRect(card_rect.translated(0, 10).adjusted(-4, -2, 4, 6), 20.0, 20.0)
-        painter.setBrush(QColor(*pal.page_shadow_outer))
-        painter.drawRoundedRect(card_rect.translated(0, 5).adjusted(-2, -1, 2, 3), 18.0, 18.0)
-        painter.setBrush(QColor(*pal.page_shadow_inner))
-        painter.drawRoundedRect(card_rect.translated(0, 2).adjusted(0, 0, 0, 1), 16.0, 16.0)
+        # Light theme gets a quiet neutral grounding shadow; dark theme relies on surface step + hairline
+        if not dark:
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(*pal.page_shadow_ambient))
+            painter.drawRoundedRect(card_rect.translated(0, 8).adjusted(-2, 0, 2, 4), 14.0, 14.0)
+            painter.setBrush(QColor(*pal.page_shadow_outer))
+            painter.drawRoundedRect(card_rect.translated(0, 3).adjusted(0, 0, 0, 1), 12.0, 12.0)
 
         if self._drag_hover_active:
-            painter.setPen(QPen(QColor(pal.accent), 2.0, Qt.PenStyle.DashLine))
+            painter.setPen(QPen(QColor(pal.accent), 1.5, Qt.PenStyle.DashLine))
             painter.setBrush(QColor(pal.accent_tint))
         else:
             painter.setPen(QPen(QColor(pal.empty_card_border), 1.0))
             painter.setBrush(QColor(pal.empty_card_bg))
-        painter.drawRoundedRect(card_rect, 16.0, 16.0)
+        painter.drawRoundedRect(card_rect, 12.0, 12.0)
 
-        # Unified application icon (matching EXE / taskbar / installer icon)
-        icon_size = 64.0
-        ix = cx + (card_w - icon_size) * 0.5
-        iy = cy + 22.0
-        if not self._app_icon_pixmap.isNull():
-            painter.drawPixmap(
-                QRectF(ix, iy, icon_size, icon_size),
-                self._app_icon_pixmap,
-                QRectF(self._app_icon_pixmap.rect()),
-            )
-            content_top = iy + icon_size + 10.0
-        else:
-            sheet_w, sheet_h = 44.0, 56.0
-            sx = cx + (card_w - sheet_w) * 0.5
-            sy = cy + 28.0
-            fold = 12.0
+        # Signature focal vignette: miniature archival PDF sheet on a recessed desk tray
+        tray_w, tray_h = 152.0, 84.0
+        tx = cx + (card_w - tray_w) * 0.5
+        ty = cy + 24.0
+        tray_rect = QRectF(tx, ty, tray_w, tray_h)
+        painter.setPen(QPen(QColor(pal.empty_card_border), 1.0))
+        painter.setBrush(QColor(pal.canvas_bg))
+        painter.drawRoundedRect(tray_rect, 8.0, 8.0)
 
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(*pal.page_shadow_inner))
-            painter.drawRoundedRect(QRectF(sx + 1, sy + 2, sheet_w, sheet_h), 5.0, 5.0)
+        # Back sheet (subtle archival stack depth)
+        painter.save()
+        painter.translate(tx + tray_w * 0.5 - 12.0, ty + tray_h * 0.5 + 3.0)
+        painter.rotate(-4.0)
+        back_sheet = QRectF(-28.0, -32.0, 56.0, 64.0)
+        painter.setPen(QPen(QColor("#D5D3CC" if not dark else "#3A3A44"), 1.0))
+        painter.setBrush(QColor("#F7F6F3" if not dark else "#ECEBE7"))
+        painter.drawRoundedRect(back_sheet, 3.0, 3.0)
+        painter.restore()
 
-            sheet_path = QPainterPath()
-            sheet_path.moveTo(sx + 4, sy)
-            sheet_path.lineTo(sx + sheet_w - fold, sy)
-            sheet_path.lineTo(sx + sheet_w, sy + fold)
-            sheet_path.lineTo(sx + sheet_w, sy + sheet_h - 4)
-            sheet_path.quadTo(sx + sheet_w, sy + sheet_h, sx + sheet_w - 4, sy + sheet_h)
-            sheet_path.lineTo(sx + 4, sy + sheet_h)
-            sheet_path.quadTo(sx, sy + sheet_h, sx, sy + sheet_h - 4)
-            sheet_path.lineTo(sx, sy + 4)
-            sheet_path.quadTo(sx, sy, sx + 4, sy)
-            sheet_path.closeSubpath()
+        # Front crisp white archival PDF sheet with real highlight & cobalt ink mark
+        sw, sh = 64.0, 72.0
+        sx = tx + (tray_w - sw) * 0.5 + 6.0
+        sy = ty + (tray_h - sh) * 0.5
+        sheet_rect = QRectF(sx, sy, sw, sh)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(0, 0, 0, 26 if dark else 16))
+        painter.drawRoundedRect(sheet_rect.translated(0, 2), 4.0, 4.0)
+        painter.setPen(QPen(QColor("#D5D3CC" if not dark else "#454550"), 1.0))
+        painter.setBrush(QColor("#FFFFFF"))
+        painter.drawRoundedRect(sheet_rect, 3.0, 3.0)
 
-            painter.setPen(QPen(QColor(pal.page_border), 1.2))
-            painter.setBrush(QColor("#FFFFFF"))
-            painter.drawPath(sheet_path)
+        # Tiny crimson archival ribbon bookmark echoing the LitePDF mark
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor("#DC2626"))
+        painter.drawRoundedRect(QRectF(sx + 8.0, sy + 1.0, 6.0, 12.0), 1.0, 1.0)
 
-            fold_path = QPainterPath()
-            fold_path.moveTo(sx + sheet_w - fold, sy)
-            fold_path.lineTo(sx + sheet_w - fold, sy + fold)
-            fold_path.lineTo(sx + sheet_w, sy + fold)
-            painter.setPen(QPen(QColor(pal.page_border), 1.0))
-            painter.setBrush(QColor("#F3F4F6"))
-            painter.drawPath(fold_path)
+        # Translucent golden highlighter wash across line 2
+        painter.setBrush(QColor(250, 204, 21, 130))
+        painter.drawRoundedRect(QRectF(sx + 8.0, sy + 27.0, 42.0, 7.0), 1.5, 1.5)
 
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(pal.accent))
-            painter.drawRoundedRect(QRectF(sx + 7, sy + 1, 7.0, 14.0), 1.5, 1.5)
+        # Crisp editorial text lines
+        painter.setPen(QPen(QColor("#8E8B84"), 1.4, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        painter.drawLine(QPointF(sx + 18.0, sy + 11.0), QPointF(sx + sw - 10.0, sy + 11.0))
+        painter.setPen(QPen(QColor("#C8C5BD"), 1.4, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        painter.drawLine(QPointF(sx + 10.0, sy + 21.0), QPointF(sx + sw - 10.0, sy + 21.0))
+        painter.drawLine(QPointF(sx + 10.0, sy + 30.5), QPointF(sx + sw - 14.0, sy + 30.5))
+        painter.drawLine(QPointF(sx + 10.0, sy + 40.0), QPointF(sx + sw - 18.0, sy + 40.0))
+        painter.drawLine(QPointF(sx + 10.0, sy + 49.0), QPointF(sx + sw - 26.0, sy + 49.0))
 
-            painter.setPen(QPen(QColor("#D1D5DB"), 1.6, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
-            painter.drawLine(QPointF(sx + 9, sy + 27), QPointF(sx + sheet_w - 10, sy + 27))
-            painter.drawLine(QPointF(sx + 9, sy + 35), QPointF(sx + sheet_w - 10, sy + 35))
-            painter.drawLine(QPointF(sx + 9, sy + 43), QPointF(sx + sheet_w - 17, sy + 43))
-            content_top = sy + sheet_h + 14.0
+        # Delicate drafting cobalt ink stroke at bottom-right of sheet
+        ink_path = QPainterPath()
+        ink_path.moveTo(sx + 34.0, sy + 57.0)
+        ink_path.quadTo(sx + 44.0, sy + 52.0, sx + 54.0, sy + 58.0)
+        painter.setPen(QPen(QColor(pal.paper_accent), 1.6, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawPath(ink_path)
 
-        # Title
+        # Title (4px rhythm below vignette)
+        content_top = ty + tray_h + 16.0
         title_font = QFont(self.font())
-        title_font.setPixelSize(17)
+        title_font.setPixelSize(16)
         title_font.setWeight(QFont.Weight.DemiBold)
         painter.setFont(title_font)
         painter.setPen(QColor(pal.empty_title))
         painter.drawText(
-            QRectF(cx + 24, content_top, card_w - 48, 24),
+            QRectF(cx + 24.0, content_top, card_w - 48.0, 22.0),
             Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter,
             "LitePDF",
         )
@@ -921,59 +925,79 @@ class PdfCanvasView(QAbstractScrollArea):
         hint_font = QFont(self.font())
         hint_font.setPixelSize(13)
         if self._drag_hover_active:
-            hint_font.setWeight(QFont.Weight.DemiBold)
+            hint_font.setWeight(QFont.Weight.Medium)
             painter.setPen(QColor(pal.accent))
             hint_text = tr("drop_pdf_hint")
         else:
+            hint_font.setWeight(QFont.Weight.Normal)
             painter.setPen(QColor(pal.empty_hint))
             hint_text = tr("empty_hint")
         painter.setFont(hint_font)
         painter.drawText(
-            QRectF(cx + 28, content_top + 26.0, card_w - 56, 38),
+            QRectF(cx + 28.0, content_top + 24.0, card_w - 56.0, 36.0),
             Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop | Qt.TextFlag.TextWordWrap,
             hint_text,
         )
 
-        # Primary CTA pill button
+        # Single primary action button (6px control radius, 36px tall)
         cta_label = tr("open")
         btn_font = QFont(self.font())
         btn_font.setPixelSize(13)
-        btn_font.setWeight(QFont.Weight.DemiBold)
+        btn_font.setWeight(QFont.Weight.Medium)
         painter.setFont(btn_font)
         text_w = float(painter.fontMetrics().horizontalAdvance(cta_label))
-        btn_w = max(124.0, min(card_w - 64.0, text_w + 48.0))
-        btn_h = 34.0
+        btn_w = max(128.0, min(card_w - 64.0, text_w + 48.0))
+        btn_h = 36.0
         bx = cx + (card_w - btn_w) * 0.5
-        by = cy + 168.0
+        by = cy + 192.0
         btn_rect = QRectF(bx, by, btn_w, btn_h)
         self._empty_cta_rect = btn_rect
 
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(pal.accent_hover if self._empty_cta_hovered else pal.accent))
-        painter.drawRoundedRect(btn_rect, 8.0, 8.0)
+        painter.drawRoundedRect(btn_rect, 6.0, 6.0)
         painter.setPen(QColor(pal.accent_text))
         painter.drawText(btn_rect, Qt.AlignmentFlag.AlignCenter, cta_label)
 
-        # Subtle keyboard shortcut & file-format capsule
-        chip_text = "⌘O  ·  .pdf" if sys.platform == "darwin" else "Ctrl+O  ·  .pdf"
-        chip_font = QFont(self.font())
-        chip_font.setPixelSize(11)
-        chip_font.setWeight(QFont.Weight.Medium)
-        painter.setFont(chip_font)
-        chip_w = float(painter.fontMetrics().horizontalAdvance(chip_text)) + 20.0
-        chip_h = 22.0
-        chip_rect = QRectF(cx + (card_w - chip_w) * 0.5, cy + 214.0, chip_w, chip_h)
-        painter.setPen(QPen(QColor(pal.empty_card_border), 1.0))
-        painter.setBrush(QColor(pal.chip_bg))
-        painter.drawRoundedRect(chip_rect, 6.0, 6.0)
+        # Signature tactile mono keycaps + quiet .pdf format note
+        key_font = QFont(default_mono_font_family())
+        key_font.setPixelSize(11)
+        key_font.setWeight(QFont.Weight.Medium)
+        painter.setFont(key_font)
+        fm = painter.fontMetrics()
+
+        keys = ("⌘", "O") if sys.platform == "darwin" else ("Ctrl", "O")
+        suffix = "  ·  .pdf"
+        cap_h = 20.0
+        cap_pad_x = 6.0
+        cap_gap = 4.0
+        cap_ws = [max(20.0, float(fm.horizontalAdvance(k)) + cap_pad_x * 2.0) for k in keys]
+        suffix_w = float(fm.horizontalAdvance(suffix))
+        total_w = sum(cap_ws) + cap_gap * (len(keys) - 1) + suffix_w
+        kx = cx + (card_w - total_w) * 0.5
+        ky = cy + 240.0
+
+        for k_text, kw in zip(keys, cap_ws):
+            k_rect = QRectF(kx, ky, kw, cap_h)
+            painter.setPen(QPen(QColor(pal.empty_card_border), 1.0))
+            painter.setBrush(QColor(pal.chip_bg))
+            painter.drawRoundedRect(k_rect, 4.0, 4.0)
+            painter.setPen(QColor(pal.text_primary))
+            painter.drawText(k_rect, Qt.AlignmentFlag.AlignCenter, k_text)
+            kx += kw + cap_gap
+
         painter.setPen(QColor(pal.text_secondary))
-        painter.drawText(chip_rect, Qt.AlignmentFlag.AlignCenter, chip_text)
+        painter.drawText(
+            QRectF(kx, ky, suffix_w + 4.0, cap_h),
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            suffix,
+        )
 
     def _paint_page_annotations(self, painter: QPainter, page_idx: int) -> None:
-        # Draw active PDF text selection (Studio Cobalt translucent highlight)
+        # Draw active PDF text selection (Drafting Cobalt translucent highlight)
         if self._text_sel_page == page_idx and self._text_sel_quads:
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(0, 102, 204, 68))
+            painter.setBrush(QColor(0, 94, 196, 64))
             for x0, y0, x1, y1 in self._text_sel_quads:
                 rect = self.pdf_rect_to_viewport(page_idx, x0, y0, x1, y1)
                 painter.drawRoundedRect(rect, 1.5, 1.5)
