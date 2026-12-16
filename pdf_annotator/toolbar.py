@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Dict
 
 from PySide6.QtCore import QPoint, QSize, Qt, Signal
-from PySide6.QtGui import QColor, QIntValidator
+from PySide6.QtGui import QAction, QColor, QIntValidator
 from PySide6.QtWidgets import (
     QAbstractButton,
     QButtonGroup,
@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QMenu,
     QPushButton,
     QSlider,
     QToolButton,
@@ -274,6 +275,7 @@ class TopToolBar(QFrame):
 
     open_requested = Signal()
     save_as_requested = Signal()
+    export_flattened_requested = Signal()
     sidebar_toggled = Signal(bool)
     page_jump_requested = Signal(int)
     zoom_in_requested = Signal()
@@ -334,8 +336,16 @@ class TopToolBar(QFrame):
         self.save_as_btn.setIconSize(QSize(18, 18))
         self.save_as_btn.setFixedHeight(32)
         self.save_as_btn.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
-        self.save_as_btn.clicked.connect(self.save_as_requested.emit)
+        self.save_as_btn.clicked.connect(self._show_save_menu)
         file_group.addWidget(self.save_as_btn)
+
+        self.save_as_menu = QMenu(self)
+        self._act_save_editable = QAction(self)
+        self._act_save_editable.triggered.connect(self.save_as_requested.emit)
+        self._act_export_flat = QAction(self)
+        self._act_export_flat.triggered.connect(self.export_flattened_requested.emit)
+        self.save_as_menu.addAction(self._act_save_editable)
+        self.save_as_menu.addAction(self._act_export_flat)
         layout.addLayout(file_group)
 
         layout.addWidget(self._make_divider())
@@ -531,6 +541,8 @@ class TopToolBar(QFrame):
         self.sidebar_btn.setAccessibleName(tr("sidebar_tip"))
         self.save_as_btn.setText(tr("save_as"))
         self.save_as_btn.setToolTip(tr("save_as_tip"))
+        self._act_save_editable.setText(tr("save_as_editable"))
+        self._act_export_flat.setText(tr("export_flattened"))
 
         self.undo_btn.setToolTip(tr("undo_tip"))
         self.undo_btn.setAccessibleName(tr("undo_tip"))
@@ -760,6 +772,10 @@ class TopToolBar(QFrame):
         pos = anchor_btn.mapToGlobal(QPoint(-10, anchor_btn.height() + 2))
         self.style_popover.move(pos)
         self.style_popover.show()
+
+    def _show_save_menu(self) -> None:
+        pos = self.save_as_btn.mapToGlobal(QPoint(0, self.save_as_btn.height() + 4))
+        self.save_as_menu.exec(pos)
 
     def _toggle_style_popover(self) -> None:
         self._open_popover_under(self.style_btn)

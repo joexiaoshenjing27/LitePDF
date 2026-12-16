@@ -1,4 +1,4 @@
-name: Build & Release (Windows + macOS)
+name: Build & Release (Windows)
 
 on:
   push:
@@ -28,6 +28,64 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt pyinstaller
 
+      - name: Run FreeText / rotation / flattened-export smoke tests
+        working-directory: pdf_annotator
+        env:
+          QT_QPA_PLATFORM: offscreen
+        shell: pwsh
+        run: |
+          python -X faulthandler -c @"
+          import pathlib, tempfile
+          from PySide6.QtWidgets import QApplication
+          import pymupdf as fitz
+          from annotations import AnnotationStore, FreeTextAnnotation, HighlightAnnotation, InkAnnotation, measure_wrapped_text_height
+          from pdf_engine import PdfDocumentEngine
+          from persistence import AutoSaveManager, PdfAnnotationSerializer
+
+          app = QApplication([])
+          with tempfile.TemporaryDirectory() as td:
+              src = pathlib.Path(td) / 'ci_test.pdf'
+              flat = pathlib.Path(td) / 'ci_test_flat.pdf'
+              d = fitz.open()
+              for rot in (0, 90, 180, 270):
+                  p = d.new_page(width=595, height=842)
+                  p.set_rotation(rot)
+              src.write_bytes(d.tobytes())
+              d.close()
+
+              eng = PdfDocumentEngine()
+              eng.open_file(src)
+              store = AnnotationStore()
+              auto = AutoSaveManager(eng, store, debounce_ms=50)
+              for pi in range(4):
+                  txt = '中文测试 FreeText 42'
+                  store.add(FreeTextAnnotation(page_idx=pi, x=60, y=80, width=140, height=measure_wrapped_text_height(txt, 140, 10), text=txt, color='#DC2626', font_size=10))
+                  store.add(InkAnnotation(page_idx=pi, color='#2563EB', stroke_width=2.5, points=[(60, 200), (180, 210)]))
+                  store.add(HighlightAnnotation(page_idx=pi, color='#FACC15', opacity=0.38, quads=[(60, 240, 200, 256)]))
+
+              assert auto.save_now(), auto.last_error
+              assert auto.export_flattened(flat), auto.last_error
+
+              chk = fitz.open(src)
+              for pi in range(4):
+                  for a in chk[pi].annots():
+                      if a.type[0] == 2:
+                          obj = chk.xref_object(a.xref)
+                          assert '/CL ' not in obj, obj
+                          assert '/IT /FreeText' in obj, obj
+                          ap = chk.xref_object(int(chk.xref_get_key(a.xref, 'AP/N')[1].split()[0]))
+                          assert '/BBox [ 0 0 ' in ap, ap
+                          assert '/Mincho' not in ap, ap
+              chk.close()
+
+              fchk = fitz.open(flat)
+              for pi in range(4):
+                  assert len(list(fchk[pi].annots() or [])) == 0
+              fchk.close()
+              eng.close()
+          print('WINDOWS_CI_SMOKE_OK')
+          "@
+
       - name: Build LitePDF.exe
         working-directory: pdf_annotator
         run: pyinstaller --clean --noconfirm build_win.spec
@@ -45,171 +103,13 @@ jobs:
             pdf_annotator/dist/LitePDF.exe
           if-no-files-found: error
 
-  build-macos-intel:
-    name: Build macOS (x86_64)
-    runs-on: macos-15-intel
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up Python 3.12
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - name: Install dependencies
-        working-directory: pdf_annotator
-        run: |
-          python -m pip install --upgrade pip
-          pip install --only-binary=PyMuPDF -r requirements.txt pyinstaller
-
-      - name: Run macOS feature-parity smoke tests
-        working-directory: pdf_annotator
-        env:
-          QT_QPA_PLATFORM: offscreen
-        run: |
-          python -X faulthandler - <<'PY'
-          import shutil, tempfile, pathlib
-          from PySide6.QtGui import QFileOpenEvent
-          import main as app_main
-          from annotations import AnnotationStore, FreeTextAnnotation, HighlightAnnotation, InkAnnotation
-          from commands import DeletePageCommand, MovePageCommand, RotatePageCommand, UndoManager
-          from i18n import SUPPORTED_LANGUAGES, set_language, tr
-          from pdf_engine import PdfDocumentEngine
-          from persistence import PdfAnnotationSerializer
-          from theme import THEME_DARK, THEME_LIGHT, set_theme
-
-          app = app_main.LitePdfApplication(["LitePDF"])
-          app_main.configure_app_font(app)
-          set_language("en")
-          assert "⌘O" in tr("open_tip"), tr("open_tip")
-          assert "⇧⌘Z" in tr("redo_tip"), tr("redo_tip")
-          assert "⇧⌘S" in tr("save_as_tip"), tr("save_as_tip")
-
-          with tempfile.TemporaryDirectory() as td:
-              work_pdf = pathlib.Path(td) / "mac_smoke.pdf"
-              shutil.copy2("sample_bilingual.pdf", work_pdf)
-              win = app_main.MainWindow(initial_pdf=str(work_pdf))
-              app.attach_main_window(win)
-              assert win.engine.is_open and win.engine.page_count >= 1
-              assert win._mac_menus is not None and len(win._mac_menus) >= 15
-
-              for code, _ in SUPPORTED_LANGUAGES:
-                  set_language(code)
-                  win.retranslate_ui()
-              set_language("en")
-              for th in (THEME_DARK, THEME_LIGHT):
-                  set_theme(th)
-                  win.apply_theme()
-
-              engine = win.engine
-              if engine.page_count < 2:
-                  engine.insert_page_bytes(1, engine.export_single_page_bytes(0))
-              store = win.store
-              before_p0 = len(store.get_page_annotations(0))
-              store.add(FreeTextAnnotation(id="t1", page_idx=0, x=50, y=50, width=120, height=30, text="macOS 中文测试", color="#111827", font_size=10.0))
-              store.add(HighlightAnnotation(id="h1", page_idx=0, color="#FACC15", opacity=0.38, quads=[(40, 80, 180, 96)], is_snapped=True))
-              store.add(InkAnnotation(id="i1", page_idx=0, color="#EF4444", opacity=1.0, pen_type="solid", stroke_width=2.5, points=[(30, 30), (90, 60)]))
-
-              um = UndoManager()
-              um.push_and_execute(MovePageCommand(engine, store, 0, 1, lambda _: None))
-              assert len(store.get_page_annotations(1)) == before_p0 + 3
-              um.undo()
-              assert len(store.get_page_annotations(0)) == before_p0 + 3
-              um.push_and_execute(RotatePageCommand(engine, store, 0, 90, lambda _: None))
-              um.undo()
-              um.push_and_execute(DeletePageCommand(engine, store, 1, lambda _: None))
-              um.undo()
-
-              assert win.auto_save.save_now()
-              recheck = PdfDocumentEngine()
-              recheck.open_file(work_pdf)
-              rstore = AnnotationStore()
-              assert PdfAnnotationSerializer.load_from_document(recheck.doc, rstore) >= before_p0 + 3
-              recheck.close()
-
-              work_pdf2 = pathlib.Path(td) / "mac_fileopen.pdf"
-              shutil.copy2("sample_bilingual.pdf", work_pdf2)
-              assert app.event(QFileOpenEvent(str(work_pdf2))) is True
-              assert win.engine.file_path == work_pdf2.resolve()
-              win.close()
-
-          print("MACOS_SMOKE_TESTS_OK")
-          PY
-
-      - name: Build LitePDF.app & DMG
-        working-directory: pdf_annotator
-        run: |
-          chmod +x build_mac.sh
-          ./build_mac.sh
-
-      - name: Verify LitePDF.app bundle, real Cocoa launch & DMG integrity
-        working-directory: pdf_annotator
-        run: |
-          plutil -lint dist/LitePDF.app/Contents/Info.plist
-          grep -q "com.adobe.pdf" dist/LitePDF.app/Contents/Info.plist
-          test -f dist/LitePDF.app/Contents/Resources/app_icon.icns
-          file dist/LitePDF.app/Contents/MacOS/LitePDF
-          codesign --verify --deep --strict dist/LitePDF.app
-          LITEPDF_SMOKE_TEST=1 dist/LitePDF.app/Contents/MacOS/LitePDF sample_bilingual.pdf | tee /tmp/mac_smoke.log
-          grep -q "FROZEN_APP_SMOKE_OK" /tmp/mac_smoke.log
-          hdiutil verify installer_output/LitePDF_*_macOS_Intel_x86_64.dmg
-
-      - name: Upload macOS DMG (x86_64)
-        uses: actions/upload-artifact@v4
-        with:
-          name: LitePDF-macOS-x86_64
-          path: pdf_annotator/installer_output/LitePDF_*_macOS_*.dmg
-          if-no-files-found: error
-
-  build-macos-arm64:
-    name: Build macOS (arm64)
-    runs-on: macos-latest
-    continue-on-error: true
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up Python 3.12
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - name: Install dependencies
-        working-directory: pdf_annotator
-        run: |
-          python -m pip install --upgrade pip
-          pip install --only-binary=PyMuPDF -r requirements.txt pyinstaller
-
-      - name: Build LitePDF.app & DMG
-        working-directory: pdf_annotator
-        run: |
-          chmod +x build_mac.sh
-          ./build_mac.sh
-
-      - name: Verify LitePDF.app bundle, real Cocoa launch & DMG integrity
-        working-directory: pdf_annotator
-        run: |
-          plutil -lint dist/LitePDF.app/Contents/Info.plist
-          codesign --verify --deep --strict dist/LitePDF.app
-          LITEPDF_SMOKE_TEST=1 dist/LitePDF.app/Contents/MacOS/LitePDF sample_bilingual.pdf | tee /tmp/mac_smoke_arm64.log
-          grep -q "FROZEN_APP_SMOKE_OK" /tmp/mac_smoke_arm64.log
-          hdiutil verify installer_output/LitePDF_*_macOS_M-Series_arm64.dmg
-
-      - name: Upload macOS DMG (arm64)
-        uses: actions/upload-artifact@v4
-        with:
-          name: LitePDF-macOS-arm64
-          path: pdf_annotator/installer_output/LitePDF_*_macOS_*.dmg
-          if-no-files-found: error
-
   publish-release:
     name: Publish GitHub Release
-    needs: [build-windows, build-macos-intel, build-macos-arm64]
-    if: always() && startsWith(github.ref, 'refs/tags/v') && needs.build-windows.result == 'success' && needs.build-macos-intel.result == 'success'
+    needs: [build-windows]
+    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
-      - name: Download all platform artifacts
+      - name: Download Windows artifacts
         uses: actions/download-artifact@v4
         with:
           path: release_assets
@@ -223,24 +123,14 @@ jobs:
         with:
           generate_release_notes: true
           body: |
-            ### Recommended Downloads
-
-            #### Windows 10 / 11
-            - **`LitePDF_Setup_1.3.2.exe` (Windows Installer — Recommended)**: Creates Start Menu & Desktop shortcuts, registers `.pdf` Open With / Default App integration, includes a clean uninstaller, and **automatically upgrades existing installations in place while preserving language & theme preferences**.
+            ### Recommended Downloads (Windows 10 / 11)
+            - **`LitePDF_Setup_1.3.3.exe` (Windows Installer — Recommended)**: Creates Start Menu & Desktop shortcuts, registers `.pdf` Open With / Default App integration, includes a clean uninstaller, and **automatically upgrades existing installations in place while preserving language & theme preferences**.
             - **`LitePDF.exe` (Windows Portable)**: Zero-install single executable; double-click to run directly.
 
-            #### macOS 12+ – macOS 27 (Monterey through Golden Gate)
-            - **`LitePDF_1.3.2_macOS_M-Series_arm64.dmg` (Apple Silicon M1 / M2 / M3 / M4+ — Recommended)**: Native M-series build, zero Rosetta 2 required.
-            - **`LitePDF_1.3.2_macOS_Intel_x86_64.dmg` (Intel Mac)**: Native Intel build (also runs on Apple Silicon via Rosetta 2).
-            - Drag `LitePDF.app` into `Applications`.
-            - *First-launch note (unsigned open-source build)*: After dragging `LitePDF.app` to `Applications`, if macOS Gatekeeper warns on first launch, either open **System Settings → Privacy & Security → Open Anyway**, or run once in Terminal: `xattr -cr /Applications/LitePDF.app`.
-
-            ### Refined in v1.3.2 (`/unslop` Editorial Craft Pass)
-            - **Strict 4px Spacing Grid & Nested Radius Ladder (`12 / 8 / 6 / 4`)**: Eliminated off-grid padding, inconsistent control heights, and 10 drifting corner radii across the toolbar, sidebar, style popover, and Settings dialog.
-            - **Archival Stone & Matte Graphite Surfaces**: Calibrated Light mode to a warm archival stone desk (`#ECEBE7`) that frames pure-white PDF sheets cleanly, and Dark mode to quiet matte graphite surface steps (`#131315` / `#18181B` / `#1C1C20`) with crisp 1px hairlines instead of heavy black shadows.
-            - **Quiet Live Status Dot & Tabular Monospace Numerals**: Replaced loud green/amber/red save pills and count capsules with a 6px semantic status dot + muted text and tabular monospace figures for zoom, page counters, stroke width, and version metadata.
-            - **Unified 1.5px Vector Icons & Archival Empty-State Vignette**: Unified every icon to a 1.5px stroke (including a new geometric vector `T` text tool icon) and replaced the generic empty-state card with a miniature annotated PDF desk vignette + tactile hardware keycaps (`Ctrl` `O` / `⌘` `O`).
+            ### Fixed & Improved in v1.3.3 (Universal FreeText Visibility & Canvas Preview Compatibility)
+            - **Bulletproof ISO 32000-1 `FreeText` Appearance Streams (`/AP/N`)**: Replaced PyMuPDF's default `add_freetext_annot` appearance builder with a normalized `[0 0 w h]` Form XObject renderer that embeds a **subsetted TrueType CJK/Unicode font** (eliminating invisible non-embedded Japanese `/Mincho` fallback fonts on Linux/web viewers like Canvas DocViewer and PDF.js), strips PyMuPDF's spurious `/CL` callout line, enforces `/IT /FreeText`, `/F 4` (Print), and `/CA 1`, and wraps text with exact PDF font metrics so lines never clip.
+            - **Rotated & Cropped Page Coordinate Fix (`0° / 90° / 180° / 270°` & `CropBox != MediaBox`)**: Properly transforms `FreeText`, `Ink`, and `Highlight` coordinates through `derotation_matrix` / `rotation_matrix` and positive-quadrant Form XObject `/Matrix` transforms so annotations stay upright and visible in every external viewer.
+            - **Export Flattened PDF (`Save As` menu / `Ctrl+Shift+E`)**: Added a one-click **Export Flattened PDF (Canvas / Web Preview)** option that bakes all text boxes, highlights, and ink strokes directly into page content streams on an isolated copy (keeping the original working PDF editable), guaranteeing 100% visibility even in strict previewers (Canvas DocViewer / SpeedGrader, iOS QuickLook, WeChat) that strip interactive `/Annots` layers.
           files: |
             release_assets/**/LitePDF_Setup_*.exe
             release_assets/**/LitePDF.exe
-            release_assets/**/LitePDF_*_macOS_*.dmg

@@ -1,5 +1,5 @@
 # Design System Specification: LitePDF
-**Project ID:** Local Desktop Design System (LitePDF v1.3.2 · PySide6 / Qt6 · Windows & macOS · Unslopped Editorial Specification)
+**Project ID:** Local Desktop Design System (LitePDF v1.3.3 · PySide6 / Qt6 · Windows · Unslopped Editorial Specification)
 
 > *Note: LitePDF is a native desktop application for Windows and macOS built with Python 3.10+, PySide6 (Qt6), and PyMuPDF. This semantic design system serves as the repository's visual source of truth, grounded in Damir Sokolovsky's `unslop` craft principles: quiet chrome, a strict 4px spacing grid, exact nested radii (`12 / 8 / 6 / 4`), tabular monospace numerals, and content-first archival paper fidelity.*
 

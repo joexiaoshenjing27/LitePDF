@@ -9,7 +9,7 @@ Always preserve these core architectural invariants when modifying or extending 
 2. **Zero Windows File Locks**: Opening a PDF must read all bytes into memory first (`Path.read_bytes()` → `fitz.open(stream=data, filetype="pdf")`) and never keep an OS file handle open on the source `.pdf`. Otherwise Windows auto-save will fail with `PermissionError`.
 3. **Single Source of Truth Coordinates**: All annotation geometry (`FreeTextAnnotation`, `InkAnnotation`, `HighlightAnnotation`) MUST be stored strictly in **72 DPI PDF logical page points**. Convert dynamically to/from Qt viewport pixels using `zoom` and `devicePixelRatio` only at paint/input time.
 4. **Virtualized Rendering + LRU Cache**: Continuous vertical scroll renders only visible pages ±1 prefetch buffer into an `OrderedDict` LRU cache (default 12 pages / 150 MB cap), with 80ms zoom debounce and base page rendering set to `annots=False` (preventing ghosting over live Qt vector annotations).
-5. **Native PDF `/Annots` + Atomic Auto-Save**: Annotations serialize bidirectionally to standard PDF `/Annots` (`FreeText` with `china-s` CJK support, `Ink`, `Highlight`) so they render in Edge, Chrome, and Adobe Acrobat. Modifications trigger a **1.5s debounce** that writes & verifies `.<filename>.tmp` before swapping via `os.replace()`. Window close and file switch force-flush pending edits.
+5. **Native PDF `/Annots` + Atomic Auto-Save**: Annotations serialize bidirectionally to standard ISO 32000-1 PDF `/Annots` (`FreeText` with normalized `[0 0 w h]` `/AP/N` + embedded subsetted TrueType CJK/Unicode font + no spurious `/CL`, `Ink`, `Highlight`, all rotation/CropBox-aware) so they render reliably in Canvas DocViewer, PDF.js, Edge, Chrome, Preview, and Adobe Acrobat; an optional **Export Flattened PDF** (`Ctrl+Shift+E`) bakes annotations into page content for strict previewers. Modifications trigger a **1.5s debounce** that writes & verifies `.<filename>.tmp` before swapping via `os.replace()`. Window close and file switch force-flush pending edits.
 
 ## 2. Module Map (`pdf_annotator/`)
 
@@ -46,7 +46,7 @@ cd pdf_annotator
 pip install -r requirements.txt
 python main.py sample_bilingual.pdf
 
-# Build standalone EXE + Windows Setup Installer (outputs installer_output\LitePDF_Setup_1.3.2.exe)
+# Build standalone EXE + Windows Setup Installer (outputs installer_output\LitePDF_Setup_1.3.3.exe)
 .\build_installer.bat
 
 # Build native macOS .app + .dmg (on macOS 12+ Apple Silicon or Intel)
@@ -54,6 +54,7 @@ python main.py sample_bilingual.pdf
 ```
 
 ## 5. Release & Local Auto-Install Rule (Mandatory)
+- **Active Release Platform Policy (Windows-Only)**: Per user request, macOS release builds are **paused** for now. GitHub Actions (`.github/workflows/build-release.yml`) builds and publishes **Windows (`LitePDF_Setup_X.Y.Z.exe` + `LitePDF.exe`) only** unless the user explicitly asks to resume macOS builds.
 - **Design System Source of Truth**: Keep [DESIGN.md](DESIGN.md) synchronized with `pdf_annotator/theme.py`, `toolbar.py`, `canvas_view.py`, `main.py`, and `icons.py` whenever UI tokens or components change.
 - **Automatic Local Installation After Every Update**: Whenever LitePDF is updated and released (`vX.Y.Z`), automatically install the newly built `LitePDF_Setup_X.Y.Z.exe` onto this Windows PC immediately after the GitHub Release build finishes (or after a local `iscc` build if installed):
   1. Download `LitePDF_Setup_X.Y.Z.exe` from GitHub Releases into a temporary/scratch directory (`gh release download vX.Y.Z -p "LitePDF_Setup_*.exe" --clobber`) so the repository stays clean.

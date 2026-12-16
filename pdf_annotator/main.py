@@ -71,7 +71,7 @@ from toolbar import TopToolBar
 try:
     from __init__ import __version__ as APP_VERSION
 except Exception:
-    APP_VERSION = "1.3.2"
+    APP_VERSION = "1.3.3"
 
 
 def _get_resource_path(rel_path: str) -> Path:
@@ -414,6 +414,7 @@ class MainWindow(QMainWindow):
     def _connect_signals(self) -> None:
         self.toolbar.open_requested.connect(self._open_file_dialog)
         self.toolbar.save_as_requested.connect(self._save_as_dialog)
+        self.toolbar.export_flattened_requested.connect(self._export_flattened_dialog)
         self.toolbar.sidebar_toggled.connect(self._on_sidebar_toggled)
         self.toolbar.page_jump_requested.connect(self.canvas.go_to_page)
         self.toolbar.zoom_in_requested.connect(self.canvas.zoom_in)
@@ -462,6 +463,11 @@ class MainWindow(QMainWindow):
         act_save_as.setShortcut(QKeySequence("Ctrl+Shift+S"))
         act_save_as.triggered.connect(self._save_as_dialog)
         file_menu.addAction(act_save_as)
+
+        act_export_flat = QAction(tr("dialog_export_flat_title"), self)
+        act_export_flat.setShortcut(QKeySequence("Ctrl+Shift+E"))
+        act_export_flat.triggered.connect(self._export_flattened_dialog)
+        file_menu.addAction(act_export_flat)
 
         file_menu.addSeparator()
         act_close = QAction(tr("menu_close_window"), self)
@@ -530,6 +536,7 @@ class MainWindow(QMainWindow):
             "open": act_open,
             "save": act_save,
             "save_as": act_save_as,
+            "export_flat": act_export_flat,
             "close": act_close,
             "settings": act_settings,
             "undo": act_undo,
@@ -553,6 +560,7 @@ class MainWindow(QMainWindow):
         m["open"].setText(tr("open"))
         m["save"].setText(tr("menu_save"))
         m["save_as"].setText(tr("save_as"))
+        m["export_flat"].setText(tr("dialog_export_flat_title"))
         m["close"].setText(tr("menu_close_window"))
         m["settings"].setText(tr("settings_title"))
         m["undo"].setText(tr("menu_undo"))
@@ -570,6 +578,7 @@ class MainWindow(QMainWindow):
             QShortcut(QKeySequence("Ctrl+O"), self, activated=self._open_file_dialog)
             QShortcut(QKeySequence("Ctrl+S"), self, activated=self._on_ctrl_s)
             QShortcut(QKeySequence("Ctrl+Shift+S"), self, activated=self._save_as_dialog)
+            QShortcut(QKeySequence("Ctrl+Shift+E"), self, activated=self._export_flattened_dialog)
             QShortcut(QKeySequence("Ctrl++"), self, activated=self.canvas.zoom_in)
             QShortcut(QKeySequence("Ctrl+-"), self, activated=self.canvas.zoom_out)
             QShortcut(QKeySequence("Ctrl+0"), self, activated=lambda: self.canvas.set_zoom(1.0))
@@ -873,6 +882,27 @@ class MainWindow(QMainWindow):
                 QMessageBox.critical(
                     self,
                     tr("err_save_title"),
+                    tr("err_save_body", err=self.auto_save.last_error or tr("err_unknown")),
+                )
+
+    def _export_flattened_dialog(self) -> None:
+        if not self.engine.is_open:
+            return
+        self.canvas.commit_text_editing()
+        default_dir = ""
+        if self.engine.file_path is not None:
+            default_dir = str(self.engine.file_path.with_stem(self.engine.file_path.stem + "_flattened"))
+        file_path, _ = QFileDialog.getSaveFileName(
+            self,
+            tr("dialog_export_flat_title"),
+            default_dir,
+            tr("dialog_pdf_filter"),
+        )
+        if file_path:
+            if not self.auto_save.export_flattened(file_path):
+                QMessageBox.critical(
+                    self,
+                    tr("err_export_title"),
                     tr("err_save_body", err=self.auto_save.last_error or tr("err_unknown")),
                 )
 

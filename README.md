@@ -8,7 +8,7 @@
 
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS-0078D6)](https://github.com/joexiaoshenjing27/LitePDF)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
-[![Release](https://img.shields.io/badge/Release-v1.3.2-10B981)](https://github.com/joexiaoshenjing27/LitePDF/releases/latest)
+[![Release](https://img.shields.io/badge/Release-v1.3.3-10B981)](https://github.com/joexiaoshenjing27/LitePDF/releases/latest)
 [![Languages](https://img.shields.io/badge/Languages-11%20Supported-0EA5E9)](https://github.com/joexiaoshenjing27/LitePDF)
 [![Theme](https://img.shields.io/badge/Theme-Light%20%26%20Dark-6366F1)](https://github.com/joexiaoshenjing27/LitePDF)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
@@ -21,16 +21,15 @@
 👉 **[Go to the Latest Releases Download Page](https://github.com/joexiaoshenjing27/LitePDF/releases/latest)**
 
 <p align="center">
-  <a href="https://github.com/joexiaoshenjing27/LitePDF/releases/latest/download/LitePDF_Setup_1.3.2.exe"><img src="https://img.shields.io/badge/⬇_Windows_Installer_(Recommended)-LitePDF__Setup__1.3.2.exe-10B981?style=for-the-badge&logo=windows" alt="Download Windows Installer"></a>
-  <a href="https://github.com/joexiaoshenjing27/LitePDF/releases/latest/download/LitePDF_1.3.2_macOS_M-Series_arm64.dmg"><img src="https://img.shields.io/badge/⬇_macOS_M--Series_(Apple_Silicon)-LitePDF__1.3.2__macOS__M--Series__arm64.dmg-111827?style=for-the-badge&logo=apple" alt="Download macOS M-Series DMG"></a>
+  <a href="https://github.com/joexiaoshenjing27/LitePDF/releases/latest/download/LitePDF_Setup_1.3.3.exe"><img src="https://img.shields.io/badge/⬇_Windows_Installer_(Recommended)-LitePDF__Setup__1.3.3.exe-10B981?style=for-the-badge&logo=windows" alt="Download Windows Installer"></a>
 </p>
 
 | Platform | Package | Recommendation | What it includes |
 |---|---|---|---|
-| **Windows 10 / 11** | **[LitePDF_Setup_1.3.2.exe](https://github.com/joexiaoshenjing27/LitePDF/releases/latest/download/LitePDF_Setup_1.3.2.exe)** | **Recommended (Installer)** | Standard Windows setup wizard — Start Menu & Desktop shortcuts, `.pdf` **Open With / Default App** support, clean uninstaller, and **in-place upgrades** preserving settings. |
+| **Windows 10 / 11** | **[LitePDF_Setup_1.3.3.exe](https://github.com/joexiaoshenjing27/LitePDF/releases/latest/download/LitePDF_Setup_1.3.3.exe)** | **Recommended (Installer)** | Standard Windows setup wizard — Start Menu & Desktop shortcuts, `.pdf` **Open With / Default App** support, clean uninstaller, and **in-place upgrades** preserving settings. |
 | **Windows 10 / 11** | **[LitePDF.exe](https://github.com/joexiaoshenjing27/LitePDF/releases/latest/download/LitePDF.exe)** | Portable | Single standalone executable — no installation required, double-click to run directly. |
-| **macOS 12–27 (M-Series / Apple Silicon)** | **[LitePDF_1.3.2_macOS_M-Series_arm64.dmg](https://github.com/joexiaoshenjing27/LitePDF/releases/latest/download/LitePDF_1.3.2_macOS_M-Series_arm64.dmg)** | **Recommended (M1–M4+ Mac)** | Native Apple Silicon `LitePDF.app` bundle in a drag-to-Applications `.dmg` — zero Rosetta needed; Retina HiDPI, native macOS menu bar, Finder `.pdf` **Open With** / Dock drop, and trackpad pinch-to-zoom. |
-| **macOS 12+ (Intel)** | **[LitePDF_1.3.2_macOS_Intel_x86_64.dmg](https://github.com/joexiaoshenjing27/LitePDF/releases/latest/download/LitePDF_1.3.2_macOS_Intel_x86_64.dmg)** | Intel Mac | Native `LitePDF.app` bundle for Intel-based Macs (also runs on Apple Silicon via Rosetta 2). |
+| **macOS 12–27 (M-Series / Apple Silicon)** | **[LitePDF_1.3.1_macOS_M-Series_arm64.dmg](https://github.com/joexiaoshenjing27/LitePDF/releases/download/v1.3.1/LitePDF_1.3.1_macOS_M-Series_arm64.dmg)** | Legacy (v1.3.1, updates paused) | Native Apple Silicon `LitePDF.app` bundle in a drag-to-Applications `.dmg` (macOS updates currently paused). |
+| **macOS 12+ (Intel)** | **[LitePDF_1.3.1_macOS_Intel_x86_64.dmg](https://github.com/joexiaoshenjing27/LitePDF/releases/download/v1.3.1/LitePDF_1.3.1_macOS_Intel_x86_64.dmg)** | Legacy (v1.3.1, updates paused) | Native `LitePDF.app` bundle for Intel-based Macs (macOS updates currently paused). |
 
 > ✅ **End Users**: No Python or external runtime is required when using the Windows installer, portable `.exe`, or macOS `.dmg`. Simply download the installer for your OS from the [Releases page](https://github.com/joexiaoshenjing27/LitePDF/releases/latest).  
 > 🍎 **macOS First Launch Note**: Because this open-source build is ad-hoc signed rather than notarized with a paid Apple Developer ID, if macOS Gatekeeper warns on first launch after dragging `LitePDF.app` to `Applications`, either open **System Settings → Privacy & Security → Open Anyway**, or run once in Terminal: `xattr -cr /Applications/LitePDF.app`.  
@@ -96,9 +95,9 @@ python3 -m venv .venv
 ```
 
 ### Build Installers Locally
-- **Windows Installer (`LitePDF_Setup_1.3.2.exe`)**: Double-click `pdf_annotator\build_installer.bat` (builds `dist\LitePDF.exe` via PyInstaller and packages it with Inno Setup 6).
+- **Windows Installer (`LitePDF_Setup_1.3.3.exe`)**: Double-click `pdf_annotator\build_installer.bat` (builds `dist\LitePDF.exe` via PyInstaller and packages it with Inno Setup 6).
 - **Windows Portable EXE (`dist\LitePDF.exe`)**: Double-click `pdf_annotator\build_exe.bat`.
-- **macOS `.app` & `.dmg` (`LitePDF_1.3.2_macOS_M-Series_arm64.dmg` / `LitePDF_1.3.2_macOS_Intel_x86_64.dmg`)**:
+- **macOS `.app` & `.dmg` (optional local build)**:
   ```bash
   cd pdf_annotator
   .venv/bin/python -m pip install -r requirements.txt pyinstaller
